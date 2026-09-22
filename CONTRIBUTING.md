@@ -28,12 +28,26 @@ Never use the system Python or an ad-hoc pip install. Never add a `flake.nix`.
 ## Checks before a pull request
 
 ```bash
-swift test                                   # the Swift framework
-cargo test                                   # the Rust crates and the example models
-make ts-test                                 # the TypeScript core, through both React pages
-make lint                                    # swiftlint, strict
-nix-build release.nix --no-out-link          # the hermetic subset CI runs
+make check
 ```
+
+That runs `nix-build release.nix`, which builds one derivation per check and fails on
+the first failure, then `swift test` and the examples' Swift tests with Xcode's
+toolchain:
+
+| Attribute | What it proves |
+|---|---|
+| `rust` | `cargo test` on the framework crates, the example models and the Swift/Python surface |
+| `engine` | the checker engine builds for wasm32 and binds with wasm-bindgen |
+| `typescript` | `tsc` and Vitest on both React pages, on that engine, against the conformance fixtures |
+| `python` | the UniFFI Python surface is generated from the Rust build and prints the checker's trace |
+| `lint` | `swiftlint --strict` |
+
+Each attribute builds alone with `nix-build release.nix -A <attribute> --no-out-link`.
+Swift is the one check Nix cannot run, since nixpkgs' Swift cannot target Apple platforms.
+
+The wasm-bindgen crate is pinned to the exact CLI version nixpkgs ships. Bump both
+together, or the engine build fails with a version mismatch.
 
 A change to a model updates `conformance/` only when the model's behaviour changed on
 purpose, and the same JSON has to come out of every implementation that has that model.

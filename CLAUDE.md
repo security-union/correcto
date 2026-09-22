@@ -24,6 +24,7 @@ coffee machine stays as the Swift example. Examples must be textbook ones, never
 ## Commands
 
 ```bash
+make check           # everything: nix-build release.nix (rust, engine, typescript, python, lint) + swift test
 swift build          # Xcode toolchain, not Nix (nixpkgs Swift cannot target Apple platforms)
 swift test           # the framework on its own fixtures (Ping, Toggle, Sink)
 make examples-test   # coffee machine + handshake, Swift and Rust
@@ -32,7 +33,7 @@ make rust-test       # cargo test at the workspace root
 make coffee-bindings               # regenerate the Swift/Python coffee surface after a model change
 make ts-engine                     # the checker engine (Rust → wasm) for typescript/
 make coffee-xcode-build            # generate + build all four app schemes
-nix-build release.nix -A rust --no-out-link   # hermetic cargo test of the native crates
+nix-build release.nix -A rust --no-out-link   # one hermetic check; attributes: rust engine typescript python lint
 make lint            # swiftlint --strict (nix-shell provides swiftlint)
 nix-build release.nix -A lint --no-out-link
 ```

@@ -4,7 +4,16 @@
 # Layout:  swift/  rust/  typescript/   one directory per implementation of the framework
 #          examples/<name>/<language>/   each example, one directory per language or host
 #          Package.swift and Cargo.toml stay at the root: SwiftPM and Cargo resolve from here.
-.PHONY: build test lint nix-lint rust-test examples-test coffee coffee-check coffee-bindings coffee-python coffee-react coffee-xcode coffee-xcode-build clean
+.PHONY: check build test lint nix-lint rust-test examples-test coffee coffee-check coffee-bindings coffee-python coffee-react coffee-xcode coffee-xcode-build clean
+
+# ---- everything ---------------------------------------------------------------
+# Every check on every platform. The hermetic ones run inside Nix (release.nix:
+# Rust, the wasm engine, TypeScript, Python, lint); Swift runs with Xcode's
+# toolchain because nixpkgs' Swift cannot target Apple platforms.
+check:
+	nix-build release.nix --no-out-link
+	swift test
+	$(MAKE) examples-test
 
 # ---- the framework -----------------------------------------------------------
 build:
