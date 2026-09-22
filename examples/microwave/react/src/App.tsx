@@ -153,8 +153,8 @@ export function App() {
         </Text>
       )}
       <Group mt="md" gap="xs" justify="space-between">
-        {/* A hint for first-time visitors, hidden once a result is on screen so it can't be misread as the trace. */}
-        <Text fz="sm" c="dimmed">{result && !busy ? "" : "Try it yourself: press start, open the door, press stop."}</Text>
+        {/* A hint for first-time visitors, hidden during a replay and while a result is on screen so it can't be misread as the trace. */}
+        <Text fz="sm" c="dimmed">{busy || result ? "" : "Try it yourself: press start, open the door, press stop."}</Text>
         <Button variant="default" size="xs" disabled={busy} onClick={() => setBundle(make(hasBug))}>Reset</Button>
       </Group>
       <Text fz="xs" c="dimmed" mt="sm">
