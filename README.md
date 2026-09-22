@@ -281,10 +281,10 @@ Same `step`, same trace shape as the checker, now with a person on the keyboard.
 ## One model, three languages
 
 The Swift coffee machine above is the reference. The same machine also exists once
-in Rust, in `examples/coffee-machine/model`, and Correcto's generic surfaces drive it
+in Rust, in `examples/coffee-machine/rust`, and Correcto's generic surfaces drive it
 by name from Swift and Python. The framework never mentions coffee: `rust/correcto-ffi`
 exposes a `Machine` over JSON for any registered model, and an app registers its models
-in a ten-line crate. The browser runs the TypeScript core, `packages/correcto-ts`.
+in a ten-line crate. The browser runs the TypeScript core, `typescript/`.
 
 ```bash
 make rust-test                  # the checker in Rust: 60 worlds fixed, 15 worlds buggy, same traces

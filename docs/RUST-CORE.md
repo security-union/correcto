@@ -30,7 +30,9 @@ The framework and the examples are separate trees. Nothing in the framework name
 the coffee machine.
 
 ```
-Cargo.toml                    workspace root
+Cargo.toml, Package.swift    at the root, where Cargo and SwiftPM resolve from
+swift/                        the Swift framework: Sources/ (Correcto, CorrectoCheck,
+                              CorrectoTesting, CorrectoUI) and Tests/
 rust/
   correcto-core/              Model, Runtime, Checker, and the models-as-data layer
                               (DynModel, Registry, CheckResult, the models! macro)
@@ -38,26 +40,25 @@ rust/
                               environment stay JavaScript callbacks; the search runs here
   correcto-ffi/               generic Swift/Python surface for a Rust model (not the main path)
   uniffi-bindgen/             the bindgen binary, pinned to our uniffi version
-packages/correcto-ts/         the TypeScript core: defineModel, runtime, explore, the Zustand
+typescript/                   the TypeScript core: defineModel, runtime, explore, the Zustand
                               middleware; ships the engine wasm (make ts-engine)
-Package.swift, Sources/       the Swift framework: Correcto, CorrectoCheck, CorrectoTesting, CorrectoUI
 conformance/                  expected checker results every core must reproduce
 examples/
   coffee-machine/
-    model/                    the Rust model, its rules, check(), and registered_fixed()/registered_buggy()
+    rust/                     the Rust model, its rules, check(), and registered_fixed()/registered_buggy()
     swift/                    the Swift model, `coffee` terminal app, SwiftUI view, tests
-    ffi/                      ten lines: correcto-ffi with the coffee models registered → libcorrecto_coffee
+    rust-ffi/                 ten lines: correcto-ffi with the coffee models registered → libcorrecto_coffee
     bindings/                 generated: CorrectoCoffee/ (Swift package + xcframework), python/ (module + dylib)
     python/coffee.py          drives the model by name through the generic surface
     react/                    the tutorial page: the model in coffee.ts, a Zustand store, Vitest
-                              conformance tests, all on packages/correcto-ts
+                              conformance tests, all on typescript/
     xcode/                    xcodegen project: CoffeeMachine-* (Swift model), CoffeeMachineRust-* (Rust core)
   handshake/                  two machines over a lossy channel: Swift package, README
   microwave/
-    model/                    the textbook microwave oven (Clarke, Grumberg & Peled) in Rust;
+    rust/                     the textbook microwave oven (Clarke, Grumberg & Peled) in Rust;
                               source of conformance/microwave-*.json
     react/                    THE tutorial page: the same oven in TypeScript, a Zustand store,
-                              Vitest conformance tests, on packages/correcto-ts
+                              Vitest conformance tests, on typescript/
 ```
 
 ## The core, in Rust
@@ -132,7 +133,7 @@ and `setTimeout` without knowing which.
   library (`make coffee-bindings`). Swift gets an xcframework; Python a `.py` plus a
   dylib loaded with ctypes. The module is `correcto_ffi` in both.
 - **JavaScript** does not go through this surface. The browser runs the TypeScript core
-  (`packages/correcto-ts`); only the checker's search engine is Rust, compiled to wasm
+  (`typescript/`); only the checker's search engine is Rust, compiled to wasm
   by `make ts-engine`.
 
 ## The three front ends

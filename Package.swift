@@ -1,8 +1,9 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// The framework. Examples live in examples/<name>/swift as their own packages
-// and depend on this one; nothing here knows about them.
+// The framework. The manifest sits at the repository root because SwiftPM resolves
+// a git URL dependency only from there; the code lives in swift/. Examples live in
+// examples/<name>/swift as their own packages and depend on this one.
 let package = Package(
     name: "correcto",
     platforms: [
@@ -22,12 +23,12 @@ let package = Package(
         .library(name: "CorrectoUI", targets: ["CorrectoUI"]),
     ],
     targets: [
-        .target(name: "Correcto"),
-        .target(name: "CorrectoCheck", dependencies: ["Correcto"]),
-        .target(name: "CorrectoTesting", dependencies: ["Correcto", "CorrectoCheck"]),
-        .target(name: "CorrectoUI", dependencies: ["Correcto"]),
-        .testTarget(name: "CorrectoTests", dependencies: ["Correcto", "CorrectoTesting"]),
-        .testTarget(name: "CorrectoCheckTests", dependencies: ["CorrectoCheck", "CorrectoTesting"]),
-        .testTarget(name: "CorrectoUITests", dependencies: ["CorrectoUI"]),
+        .target(name: "Correcto", path: "swift/Sources/Correcto"),
+        .target(name: "CorrectoCheck", dependencies: ["Correcto"], path: "swift/Sources/CorrectoCheck"),
+        .target(name: "CorrectoTesting", dependencies: ["Correcto", "CorrectoCheck"], path: "swift/Sources/CorrectoTesting"),
+        .target(name: "CorrectoUI", dependencies: ["Correcto"], path: "swift/Sources/CorrectoUI"),
+        .testTarget(name: "CorrectoTests", dependencies: ["Correcto", "CorrectoTesting"], path: "swift/Tests/CorrectoTests"),
+        .testTarget(name: "CorrectoCheckTests", dependencies: ["CorrectoCheck", "CorrectoTesting"], path: "swift/Tests/CorrectoCheckTests"),
+        .testTarget(name: "CorrectoUITests", dependencies: ["CorrectoUI"], path: "swift/Tests/CorrectoUITests"),
     ]
 )

@@ -31,8 +31,8 @@ dist/
 npm-debug.log*
 yarn-error.log*
 
-# The checker engine, Rust compiled to wasm for packages/correcto-ts (make ts-engine)
-packages/correcto-ts/engine/
+# The checker engine, Rust compiled to wasm for typescript/ (make ts-engine)
+typescript/engine/
 
 # Generated Swift and Python surface for the coffee machine (make coffee-bindings)
 examples/coffee-machine/bindings/python/*.py

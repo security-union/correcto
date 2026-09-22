@@ -1,8 +1,9 @@
 # Swift builds use the Xcode toolchain; Rust comes from rustup (Apple + wasm32
 # cross targets); Nix supplies the rest and the hermetic Rust build.
 #
-# Layout:  ./            the Swift framework package        rust/   the Rust framework crates
-#          examples/     each example is its own Swift package, Rust crates, and front ends
+# Layout:  swift/  rust/  typescript/   one directory per implementation of the framework
+#          examples/<name>/<language>/   each example, one directory per language or host
+#          Package.swift and Cargo.toml stay at the root: SwiftPM and Cargo resolve from here.
 .PHONY: build test lint nix-lint rust-test examples-test coffee coffee-check coffee-bindings coffee-python coffee-react coffee-xcode coffee-xcode-build clean
 
 # ---- the framework -----------------------------------------------------------
@@ -16,7 +17,7 @@ rust-test:
 	cargo test
 
 lint:
-	swiftlint lint --strict --quiet
+	swiftlint lint --strict --quiet --config swift/.swiftlint.yml
 
 nix-lint:
 	nix-build release.nix -A lint --no-out-link
@@ -60,10 +61,10 @@ coffee-bindings:
 	    -output CorrectoCoffee.xcframework | tail -1
 
 # ---- the TypeScript core ------------------------------------------------------
-# The checker engine (Rust → wasm) ships inside packages/correcto-ts; the model,
+# The checker engine (Rust → wasm) ships inside typescript/; the model,
 # rules, runtime and Zustand middleware are TypeScript.
 ts-engine:
-	wasm-pack build rust/correcto-engine-wasm --target web --out-dir ../../packages/correcto-ts/engine --out-name correcto_engine
+	wasm-pack build rust/correcto-engine-wasm --target web --out-dir ../../typescript/engine --out-name correcto_engine
 
 ts-test: ts-engine
 	cd examples/microwave/react && npm install --no-audit --no-fund && npx vitest run
@@ -95,4 +96,4 @@ coffee-xcode-build: coffee-xcode
 	  xcodebuild -project examples/coffee-machine/xcode/CoffeeMachine.xcodeproj -scheme $$s -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD"; done
 
 clean:
-	rm -rf .build target examples/*/swift/.build examples/*/react/dist packages/correcto-ts/engine
+	rm -rf .build target examples/*/swift/.build examples/*/react/dist typescript/engine

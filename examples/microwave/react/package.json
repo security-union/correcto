@@ -13,7 +13,7 @@
     "@mantine/code-highlight": "^9.6.1",
     "@mantine/core": "^9.6.1",
     "@mantine/hooks": "^9.6.1",
-    "correcto": "file:../../../packages/correcto-ts",
+    "correcto": "file:../../../typescript",
     "highlight.js": "^11.12.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

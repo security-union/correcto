@@ -43,7 +43,7 @@ let
   } ''
     export HOME=$TMPDIR
     cd ${src}
-    swiftlint lint --strict --quiet --no-cache
+    swiftlint lint --strict --quiet --no-cache --config swift/.swiftlint.yml
     touch $out
   '';
 in

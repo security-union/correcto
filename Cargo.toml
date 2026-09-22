@@ -5,9 +5,9 @@ members = [
     "rust/correcto-ffi",
     "rust/correcto-engine-wasm",
     "rust/uniffi-bindgen",
-    "examples/coffee-machine/model",
-    "examples/coffee-machine/ffi",
-    "examples/microwave/model",
+    "examples/coffee-machine/rust",
+    "examples/coffee-machine/rust-ffi",
+    "examples/microwave/rust",
 ]
 
 [workspace.package]
@@ -21,5 +21,5 @@ serde_json = "1"
 uniffi = "0.32"
 correcto-core = { path = "rust/correcto-core" }
 correcto-ffi = { path = "rust/correcto-ffi" }
-coffee-machine = { path = "examples/coffee-machine/model" }
-microwave = { path = "examples/microwave/model" }
+coffee-machine = { path = "examples/coffee-machine/rust" }
+microwave = { path = "examples/microwave/rust" }

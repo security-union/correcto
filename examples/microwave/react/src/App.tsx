@@ -392,7 +392,7 @@ export function App() {
         <Divider my={48} />
         <Text c="dimmed" fz="sm" maw="70ch">
           Everything on this page is in the Correcto repo under <Code>examples/microwave/react</Code>. The framework is{" "}
-          <Code>packages/correcto-ts</Code>; the same framework exists as a Swift package at the root and as <Code>rust/</Code>.
+          <Code>typescript/</Code>; the same framework exists as <Code>swift/</Code> and <Code>rust/</Code>.
           The example is the microwave oven from Clarke, Grumberg and Peled, <i>Model Checking</i>, chapter 4.
         </Text>
       </Container>

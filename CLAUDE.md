@@ -7,11 +7,13 @@ machine contract (`Correcto`), an exhaustive explorer over multi-machine worlds
 (`CorrectoUI`). Swift package; consumed by Remote Shutter (`../remote-shutter`) the
 same way Stormo is.
 
-Layout: the framework is the root Swift package, `rust/` (`correcto-core`,
-`correcto-engine-wasm`, `correcto-ffi`, `uniffi-bindgen`) and `packages/correcto-ts`; it
-never mentions an example. Each example under `examples/<name>/` is its own Swift package
-(`swift/`) and, for the coffee machine, its own Rust crates (`model/`, `ffi/`), generated
-`bindings/`, `python/`, `react/`, and an xcodegen `xcode/` project. Cargo workspace root is the repo
+Layout: one directory per implementation of the framework: `swift/` (Sources, Tests),
+`rust/` (`correcto-core`, `correcto-engine-wasm`, `correcto-ffi`, `uniffi-bindgen`) and
+`typescript/`. `Package.swift` and `Cargo.toml` stay at the repository root because SwiftPM
+and Cargo resolve from there. The framework never mentions an example. Each example under
+`examples/<name>/` has one directory per language or host: `swift/`, `rust/`, `react/`, and
+for the coffee machine also `rust-ffi/`, generated `bindings/`, `python/` and an xcodegen
+`xcode/` project. Cargo workspace root is the repo
 root. Bindings are generic: `Machine` by model name over JSON; an app registers models
 with `correcto_core::models!`. The filesystem is case-insensitive.
 
@@ -28,7 +30,7 @@ make examples-test   # coffee machine + handshake, Swift and Rust
 make coffee          # terminal coffee machine: b brew, l lid, r refill, q quit
 make rust-test       # cargo test at the workspace root
 make coffee-bindings               # regenerate the Swift/Python coffee surface after a model change
-make ts-engine                     # the checker engine (Rust → wasm) for packages/correcto-ts
+make ts-engine                     # the checker engine (Rust → wasm) for typescript/
 make coffee-xcode-build            # generate + build all four app schemes
 nix-build release.nix -A rust --no-out-link   # hermetic cargo test of the native crates
 make lint            # swiftlint --strict (nix-shell provides swiftlint)
