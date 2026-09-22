@@ -1,0 +1,11 @@
+[package]
+name = "microwave"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The microwave oven from Clarke, Grumberg and Peled's Model Checking, as a Correcto model. Source of the conformance fixtures."
+
+[dependencies]
+correcto-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,10 @@
+[package]
+name = "correcto-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Model-first correctness: a pure state machine contract, a runtime, and an exhaustive checker."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,9 @@
+{
+  "model": "microwave",
+  "worlds_explored": 38,
+  "max_depth": 5,
+  "exhaustive": true,
+  "invariant": null,
+  "steps": [],
+  "text": "worlds explored: 38, max depth: 5\nall invariants hold\n"
+}

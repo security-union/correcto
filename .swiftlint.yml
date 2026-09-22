@@ -1,0 +1,16 @@
+included:
+  - Sources
+  - Tests
+  - examples
+excluded:
+  - examples/coffee-machine/bindings
+  - examples/coffee-machine/react
+  - examples/*/swift/.build
+line_length:
+  warning: 110
+  error: 130
+identifier_name:
+  min_length: 1
+disabled_rules:
+  - trailing_comma
+  - opening_brace

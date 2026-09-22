@@ -1,0 +1,16 @@
+[package]
+name = "coffee-machine-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Correcto's Swift/Python surface with the coffee machine compiled in."
+
+[lib]
+name = "correcto_coffee"
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+correcto-core = { workspace = true }
+correcto-ffi = { workspace = true }
+coffee-machine = { workspace = true }

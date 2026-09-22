@@ -1,0 +1,417 @@
+# Correcto
+
+A framework for model-first software development. Write the model first: the state,
+the events that can arrive, the effects it may ask for, and the rules that must always
+hold. Correcto checks that model against every order things can happen in and hands you
+the shortest path to any broken rule, then runs the same model in production and binds
+it to your screens. The bugs you can't reproduce never get written.
+
+Swift package, early, API will move. Rust core for Kotlin is planned.
+
+## The pattern you already know
+
+You're building the app for your robot vacuum. Or the checkout flow. Or the screen
+that drives an infusion pump. It starts on a whiteboard or in a doc: "It's idle. Press
+start, it cleans. Lid opens, it stops. Battery low, it goes home." Clean. Everyone nods.
+
+Then you translate it into code. The states become an enum. Then you add a flag,
+because one transition needed "but only if we already docked once". Then a timer.
+Then a second flag, because the first one wasn't enough. Six months in, the doc says
+one thing, the code says another, and the truth lives in the head of whoever fixed
+the last bug. That's drift. It's not a character flaw. It's what happens when the
+spec and the code are two artifacts, because two artifacts always drift.
+
+## Interleavings
+
+The bugs that survive drift are almost all the same kind, so it's worth being exact
+about it.
+
+Your app has several sources of events that don't coordinate with each other. In the
+coffee machine there are two: the person, and the timer chip.
+
+```
+person:  pressBrew, lidOpened
+timer:   brewTimer          (only exists once a brew has started)
+```
+
+The machine handles one event at a time, so what it actually sees is one merged
+sequence. Merging streams while keeping each stream's own order is called
+interleaving them, like riffling two halves of a deck. An **interleaving is one such
+merged sequence of events**. Nothing more. The states aren't part of it; they fall
+out of it, because `step` is deterministic and the start state plus the event order
+fixes every state along the way.
+
+```
+pressBrew, brewTimer, lidOpened    brew finishes, then the lid opens.   fine
+pressBrew, lidOpened, brewTimer    lid opens mid-brew. pump on, lid open.   bug
+lidOpened, pressBrew               press ignored, the lid is open.   fine
+```
+
+You don't pick the merge. The person and the timer do. Three independent events
+have six orders. Six have 720. Add "the packet might get dropped" and "the user might
+tap again" and you're past anything a person tests by hand.
+
+A test fixes one interleaving: the one you thought of. The bug is in one you didn't.
+The lid opens while the pump is running. The "go home" timer fires after the robot
+already docked. Someone taps twice in the 200 ms before the button disables. It ships,
+it shows up on someone else's device, and you can't reproduce it because you don't
+know which order they hit.
+
+## What about AI
+
+You can vibe code a whole app in an afternoon now. That's real and I'm not going to
+pretend otherwise. But the model writes code the way you do: one interleaving at a
+time, the ones it thought of. It will happily generate the flag, the second flag and
+the timer, and it will drift exactly the same way. Faster.
+
+The fix isn't less AI. It's giving AI a foundation it can't drift from. If the states,
+the events and the transitions are written down as math, and a checker tries every
+interleaving and hands back the shortest path to any broken rule, then the AI is
+writing against something that pushes back. Let it generate all the complexity it
+wants. Anything that breaks a rule gets caught in milliseconds, with a trace that
+says exactly how. That's how you get apps that are complex and powerful and also
+correct and verifiable. Not by asking the model to be careful. By giving it something
+that checks.
+
+That's the whole thesis. Here's what it buys you.
+
+## What you get
+
+- **A bug you can't reproduce becomes a two-line trace.** The checker explored every
+  interleaving and this is the shortest one that breaks your rule. Press brew. Open
+  the lid. Done.
+- **Rules instead of tests.** You write what must never be true. The checker finds
+  the sequence. You stop guessing which order to test.
+- **The code you check is the code you ship.** One function, run by a small runtime
+  in the app and by the checker in tests. There is no spec to drift from the code,
+  because the spec is the code.
+- **Something for AI to write against.** Generate as much logic as you want. The
+  checker says no when it's wrong, and says exactly where.
+
+## The idea
+
+The formal methods people solved the interleaving problem decades ago. Write the
+system as a state machine, let a model checker walk every reachable state, read the
+counterexample when a rule fails. TLA+, SPIN, Alloy. It works. Almost nobody building
+apps uses it, because the model lives in TLA+ and the app lives in Swift, and now
+you have two artifacts again.
+
+Correcto's answer is to not have two. You write one pure function: given the state
+and an event, return the next state and a list of effects. Effects are values, like
+"turn the pump on", not actions. In tests, a checker runs that function against a
+hostile environment: timers that fire whenever they like, links that drop packets,
+hardware that says yes and does nothing. In the app, a runtime executes the same
+function and hands each effect to a handler you write, the only code that touches
+real hardware.
+
+## A coffee machine
+
+The smallest example with a real bug in it. A lid, a water tank, a pump, a brew timer.
+One rule: the pump never runs with the lid open.
+
+The state is plain data. Every field is something the controller knows.
+
+```swift
+struct CoffeeState: Hashable, Codable, Sendable {
+    enum Phase { case idle, brewing(generation: Int) }
+    enum Lid { case open, closed }
+
+    var phase = Phase.idle
+    var lid = Lid.closed
+    var water: Int          // cups left in the tank
+    var pumpOn = false      // what we last told the pump
+    var generation = 0      // so a stale timer can be told from a live one
+}
+
+enum CoffeeEvent  { case pressBrew, lidOpened, lidClosed, refilled, brewTimer(generation: Int) }
+enum CoffeeEffect { case pump(on: Bool), armBrewTimer(generation: Int), cancelBrewTimer }
+```
+
+The logic is one function. Here's the version you'd write on a Tuesday afternoon, or
+the version an AI writes when you say "handle the lid".
+
+```swift
+static func step(_ state: CoffeeState, _ event: CoffeeEvent) -> Step<CoffeeState, CoffeeEffect> {
+    var next = state
+    switch (state.phase, event) {
+    case (.idle, .pressBrew):
+        guard state.lid == .closed, state.water > 0 else { return .ignore(state) }
+        next.generation += 1
+        next.phase = .brewing(generation: next.generation)
+        next.pumpOn = true
+        return Step(next, [.pump(on: true), .armBrewTimer(generation: next.generation)])
+
+    case let (.brewing(generation), .brewTimer(fired)):
+        guard fired == generation else { return .ignore(state) }   // stale timer, ignore it
+        next.phase = .idle; next.pumpOn = false; next.water -= 1
+        return Step(next, [.pump(on: false)])
+
+    case (_, .lidOpened): next.lid = .open;   return Step(next)
+    case (_, .lidClosed): next.lid = .closed; return Step(next)
+    default: return .ignore(state)
+    }
+}
+```
+
+Press brew, pump comes on. Timer fires, pump goes off. Open the lid when idle, fine.
+The tests you'd think to write all pass. Now the rule. One line, about every state
+the machine can ever be in. The formal word is invariant, which is what the API calls
+it.
+
+```swift
+WorldInvariant("the pump never runs with the lid open") { world in
+    world.machines.values.allSatisfy { !($0.pumpOn && $0.lid == .open) }
+}
+```
+
+Last, what you don't control: a person who can press brew, open or close the lid,
+or refill the tank, and a timer chip that fires whenever it feels like it. Budgets
+keep it finite: two presses, two lid moves, one refill. Run the checker.
+
+```
+$ make coffee-check
+worlds explored: 15, max depth: 2
+VIOLATION: the pump never runs with the lid open
+initial:
+  machine: idle, lid closed, water 1, pump off
+1. press brew
+     [machine] pressBrew → brewing#1, lid closed, water 1, pump ON
+     effects: pump(on: true), armBrewTimer(generation: 1)
+2. lid opens
+     [machine] lidOpened → brewing#1, lid open, water 1, pump ON
+```
+
+A **world** is one snapshot of everything: the machine's state plus whatever is
+pending around it, like an armed timer. Fifteen of them were reachable within the
+budgets. Two moves in, the rule broke. The lid case updated the lid and nobody told
+the pump. That's the whole bug, and it's the shortest path to it.
+
+The fix is three lines, above the generic lid case:
+
+```swift
+    case (.brewing, .lidOpened):
+        next.lid = .open; next.phase = .idle; next.pumpOn = false
+        return Step(next, [.pump(on: false), .cancelBrewTimer])
+```
+
+```
+worlds explored: 60, max depth: 6
+all invariants hold
+```
+
+Sixty worlds now, because brews can complete and the tank can run dry, and every one
+of them is fine. Notice what I never did: I never wrote a test called "lid opens
+during brew". I wrote what must never be true and the checker found the order. Tests
+are examples you thought of. Rules are what you actually care about, and the checker
+does the thinking.
+
+Both versions, with three more rules, are in `examples/coffee-machine/swift`.
+
+## Shipping it
+
+The function you just checked is the function that runs. You write one handler that
+turns effects into hardware calls and hardware results into events. This is the real
+one from the example, with a log line for a pump and a real timer:
+
+```swift
+actor SimulatedCoffeeHardware: EffectHandler {
+    var brew: Task<Void, Never>?
+
+    func perform(_ effect: CoffeeEffect, emit: @escaping @Sendable (CoffeeEvent) -> Void) async {
+        switch effect {
+        case let .pump(on):
+            print("  [hw] pump \(on ? "ON" : "off")")
+        case let .armBrewTimer(g):
+            brew = Task {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if !Task.isCancelled { emit(.brewTimer(generation: g)) }
+            }
+        case .cancelBrewTimer:
+            brew?.cancel()
+        }
+    }
+}
+```
+
+Then a screen. `Store` keeps the state on the main thread; the view reads it and sends
+events. Nothing else writes state, which is what keeps the thirty flags from coming back.
+
+```swift
+struct CoffeeMachineView: View {
+    @ObservedObject var store: Store<CoffeeMachine>
+
+    var body: some View {
+        let s = store.state
+        VStack {
+            Text(s.phase == .idle ? "Idle" : "Brewing")
+            Text("lid \(s.lid)  ·  water \(s.water)  ·  pump \(s.pumpOn ? "ON" : "off")")
+            HStack {
+                Button("Brew") { store.send(.pressBrew) }
+                    .disabled(s.phase != .idle || s.lid == .open || s.water == 0)
+                Button(s.lid == .closed ? "Open lid" : "Close lid") {
+                    store.send(s.lid == .closed ? .lidOpened : .lidClosed)
+                }
+            }
+        }
+    }
+}
+```
+
+Or skip the screen and drive it from the keyboard:
+
+```
+$ swift run coffee
+coffee machine
+  b  press brew      l  open / close the lid
+  r  refill (lid must be open)      q  quit
+
+  idle, lid closed, water 2, pump off
+b
+  pressBrew  →  brewing#1, lid closed, water 2, pump ON
+  [hw] pump ON
+  [hw] brew timer armed: 3.0s, generation 1
+l
+  lidOpened  →  idle, lid open, water 2, pump off
+  [hw] pump off
+  [hw] brew timer cancelled
+```
+
+Same `step`, same trace shape as the checker, now with a person on the keyboard.
+
+## One model, three languages
+
+The Swift coffee machine above is the reference. The same machine also exists once
+in Rust, in `examples/coffee-machine/model`, and Correcto's generic surfaces drive it
+by name from Swift and Python. The framework never mentions coffee: `rust/correcto-ffi`
+exposes a `Machine` over JSON for any registered model, and an app registers its models
+in a ten-line crate. The browser runs the TypeScript core, `packages/correcto-ts`.
+
+```bash
+make rust-test                  # the checker in Rust: 60 worlds fixed, 15 worlds buggy, same traces
+make coffee-bindings            # Correcto's Swift + Python surface with the coffee model compiled in
+make coffee-python              # examples/coffee-machine/python/coffee.py; --check runs the checker
+make coffee-react               # examples/coffee-machine/react: the tutorial page, on the TypeScript core
+make coffee-xcode               # examples/coffee-machine/xcode: four schemes, Swift model or Rust core
+```
+
+Press b in the Python terminal, tap Brew in the iPhone simulator, click Brew in the
+browser: the same `step` runs and the same line prints, "brewing#1, lid closed,
+water 2, pump ON". Open the lid and every one of them aborts the brew and cancels the
+timer, because there is one place that decision lives. The checker runs in all three
+too, and prints the same two-move trace. That's the thesis with three front ends on
+it. `docs/RUST-CORE.md` explains the layout, the generic bindings, and why the host
+owns the timer.
+
+## Get started
+
+`docs/GETTING-STARTED.md` walks from an empty file to a checked model with a screen
+on it, in ten steps, with the coffee machine as the worked answer to each one.
+
+## The math, in one screen
+
+For the CS readers. Skip it if you want; the code above is the same thing.
+
+A machine is a Mealy machine:
+
+$$M = \langle S, s_0, E, F, \delta \rangle \qquad \delta : S \times E \to S \times F^*$$
+
+States, an initial state, events in, effects out, one function. The function doesn't
+do anything. It returns a list of effects and someone else does them.
+
+A system is $n$ machines plus an environment:
+
+$$\mathcal{E} = \langle \Gamma, \gamma_0, \mathit{absorb}, \mathit{enabled} \rangle
+\qquad \mathit{absorb} : \Gamma \times \mathit{Id} \times F^* \to \Gamma
+\qquad \mathit{enabled} : \Gamma \times S^n \to \mathcal{P}(\mathit{Choice})$$
+
+The environment takes the effects machines emit and decides what can happen next. A
+choice is "deliver event $e$ to machine $i$", or "change the environment and tell
+nobody", like dropping a packet. The environment is the adversary. It gets to pick.
+
+A configuration is everyone's state plus the environment, $c = \langle \vec{s}, \gamma \rangle$.
+That's the "world" above. One step picks an enabled choice, runs one machine, and
+puts its effects back:
+
+$$c \longrightarrow c' \iff \exists\, \mathit{ch} \in \mathit{enabled}(\gamma, \vec{s}):\;
+(s_i', \vec{f}) = \delta(s_i, e_{\mathit{ch}}),\;
+\gamma' = \mathit{absorb}(\gamma_{\mathit{ch}}, i, \vec{f})$$
+
+$\mathit{Reach}(c_0)$ is every configuration you can get to. An interleaving is one
+path through it. Three kinds of rule:
+
+- $\square\varphi$: $\varphi(c)$ holds for all $c \in \mathit{Reach}(c_0)$. A state invariant. "Pump off or lid closed."
+- $\psi(s, e, s', \vec{f})$ holds for every step taken. A transition invariant. "A stale timer is a no-op."
+- $\varphi(c)$ holds whenever $\mathit{enabled}(c) = \emptyset$. A terminal invariant. "When nothing more can happen, we aren't mid-brew."
+
+The checker computes $\mathit{Reach}(c_0)$ breadth-first and checks rules on the way.
+Breadth-first means the first violation it finds has the shortest witness there is.
+It isn't clever. It's exhaustive.
+
+## Math to Swift
+
+| Math | Swift |
+|---|---|
+| $S$, $E$, $F$ | `Model.State`, `Model.Event`, `Model.Effect` (plain data: `Hashable`, `Codable`, `Sendable`) |
+| $\delta$ | `Model.step(_:_:) -> Step<State, Effect>` |
+| $c = \langle \vec{s}, \gamma \rangle$ | `World<M, Env>` |
+| $\Gamma$ | your `Env` struct, built from `Channel`, `Timers`, `Oracle`, budgets |
+| $\mathit{absorb}$, $\mathit{enabled}$ | `Environment.absorb`, `Environment.choices` |
+| $\square\varphi$ | `WorldInvariant(_, when: .always)` |
+| terminal $\varphi$ | `WorldInvariant(_, when: .quiescent)` |
+| $\psi$ | `TransitionInvariant` |
+| $\mathit{Reach}(c_0)$ | `Explorer.explore(from:)` |
+| witness path | `WorldTrace`, printable, JSON, replayable |
+| executing $\delta$ for real | `Runtime` plus your `EffectHandler` |
+
+## What's in the box
+
+- **Correcto** ships in your app. The `Model` protocol and a `Runtime` actor that
+  owns the state, runs `step`, and hands effects to your handler. Handler results come
+  back as events. Nothing else writes state.
+- **CorrectoCheck** runs in your tests. `World`, `Environment`, the explorer, and
+  three environment pieces every device app needs: `Channel` (reliable in order,
+  unreliable may reorder or drop, `lossy` may drop anything), `Timers` (any armed
+  timer may fire, generations make stale ones visible), `Oracle` (a hardware call with
+  the outcomes you declare; the checker tries all of them).
+- **CorrectoTesting** is XCTest glue. Assert a report passes, replay a trace through a
+  real implementation, save a counterexample as JSON.
+- **CorrectoUI** ships in your app if you use SwiftUI. `Store` is an `ObservableObject`
+  that mirrors the runtime's state on the main thread and forwards `send`.
+
+```bash
+swift test              # the framework, on its own fixtures
+make examples-test      # the coffee machine and the handshake, Swift and Rust
+make coffee             # drive the Swift coffee machine from the keyboard
+make coffee-check       # the checker catching the bug, in Swift and in Rust
+```
+
+## Prior art
+
+TLA+ and TLC: the model checker everyone should have used and almost nobody did,
+because the spec isn't the code. SPIN and Promela: same story, older. P from
+Microsoft: closest in spirit, an executable state machine language with a checker,
+but it's its own language. stateright: the same idea in Rust, and the closest cousin
+to this; when the Rust core lands, the two should look alike. Elm, Redux, TCA: they
+got the one-function-owns-the-state part right and never added the checker. Correcto
+is TLC-style explicit-state checking embedded in the language you ship, with an
+environment library shaped for apps that touch hardware and talk to peers.
+
+## What it doesn't do
+
+Safety only. It proves nothing bad happens; it does not prove something good
+eventually happens. No liveness, no fairness. Explicit state, so you bound the search
+with budgets or it doesn't end. No partial-order reduction or symmetry, yet. Timers
+are untimed: a timer may fire at any moment after arming. That's a sound
+over-approximation. Anything a real timer can do, this allows, so a rule that holds
+here holds for real. And an outcome you didn't declare for a hardware call is an
+outcome that didn't get checked.
+
+## Read next
+
+- `docs/GETTING-STARTED.md`: your own model, step by step.
+- `docs/RUST-CORE.md`: one model in Rust, driven from Swift, Python and the browser.
+- `docs/DESIGN.md`: the definitions in full, the environment pieces as formal objects,
+  how the checker works, how the runtime relates to it, and the method.
+- `examples/coffee-machine`, `examples/handshake`: one machine, then two. Each is its own
+  package on top of the framework; the framework does not depend on them.
+- `docs/ADOPTION.md`: how to bring this into an app that already exists, without a rewrite.

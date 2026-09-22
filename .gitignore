@@ -1,0 +1,52 @@
+# Derived files. Everything here is produced by a Make target, a toolchain, or an
+# editor, and comes back with `make ...` on a fresh clone.
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Swift (Xcode toolchain)
+.build/
+.swiftpm/
+.index-build/
+DerivedData/
+*.xcodeproj
+xcuserdata/
+*.xcuserstate
+*.profraw
+
+# Rust (rustup)
+target/
+
+# Nix
+result
+result-*
+
+# Node: the TypeScript core and the React pages
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+yarn-error.log*
+
+# The checker engine, Rust compiled to wasm for packages/correcto-ts (make ts-engine)
+packages/correcto-ts/engine/
+
+# Generated Swift and Python surface for the coffee machine (make coffee-bindings)
+examples/coffee-machine/bindings/python/*.py
+examples/coffee-machine/bindings/python/*.dylib
+examples/coffee-machine/bindings/CorrectoCoffee/generated/
+examples/coffee-machine/bindings/CorrectoCoffee/headers/
+examples/coffee-machine/bindings/CorrectoCoffee/Sources/CorrectoCoffee/correcto_ffi.swift
+examples/coffee-machine/bindings/CorrectoCoffee/CorrectoCoffee.xcframework/
+
+# Python (always Nix's; see shell.nix)
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets never belong in the repo
+.env
+.env.*

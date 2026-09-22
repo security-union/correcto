@@ -1,0 +1,28 @@
+/* Only what Mantine can't do: the oven schematic. */
+.oven svg { width: 100%; height: auto; display: block; }
+.oven [role="button"] { cursor: pointer; }
+.oven.disabled [role="button"] { cursor: default; }
+.body { fill: var(--mantine-color-gray-1); stroke: var(--mantine-color-gray-4); }
+.cavity { fill: #2b2f33; }
+.glow { fill: transparent; transition: fill 200ms; }
+.glow.on { fill: rgba(255, 170, 40, 0.55); }
+.glow.on.alarm { fill: rgba(220, 60, 40, 0.8); }
+.cavity-label { fill: #e9edf1; }
+/* The door swings on its left hinge toward the viewer: drawn edge-on when open. */
+.door { transform-origin: 34px 100px; transition: transform 320ms ease; }
+.door.open { transform: scaleX(0.14) skewY(-12deg); }
+.door-frame { fill: var(--mantine-color-gray-3); stroke: var(--mantine-color-gray-6); }
+.door-glass { fill: rgba(120, 140, 160, 0.35); stroke: var(--mantine-color-gray-6); }
+.handle { fill: var(--mantine-color-gray-7); }
+.display { fill: #1d2a1d; }
+.digits { font-family: var(--mantine-font-family-monospace); font-size: 14px; fill: #7CFC9A; }
+.key { fill: #fff; stroke: var(--mantine-color-gray-5); }
+.key.lit { fill: var(--mantine-color-orange-2); }
+.oven [role="button"]:hover .key { fill: var(--mantine-color-gray-1); }
+.label { font-family: var(--mantine-font-family); font-size: 11px; fill: var(--mantine-color-gray-7); }
+.key-label { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .door, .glow { transition: none; }
+}
+/* Code listings: long lines scroll sideways instead of being cut off. */
+.mantine-CodeHighlight-pre, .mantine-CodeHighlight-codeWrapper { overflow-x: auto; }

@@ -1,0 +1,52 @@
+{
+  "model": "coffee-machine-buggy",
+  "worlds_explored": 15,
+  "max_depth": 2,
+  "exhaustive": true,
+  "invariant": "the pump never runs with the lid open",
+  "steps": [
+    {
+      "label": "press brew",
+      "machine": "machine",
+      "event": "PressBrew",
+      "after": {
+        "machine": {
+          "generation": 1,
+          "lid": "Closed",
+          "phase": {
+            "Brewing": {
+              "generation": 1
+            }
+          },
+          "pump_on": true,
+          "water": 1
+        }
+      },
+      "after_text": {
+        "machine": "brewing#1, lid closed, water 1, pump ON"
+      }
+    },
+    {
+      "label": "lid opens",
+      "machine": "machine",
+      "event": "LidOpened",
+      "after": {
+        "machine": {
+          "generation": 1,
+          "lid": "Open",
+          "phase": {
+            "Brewing": {
+              "generation": 1
+            }
+          },
+          "pump_on": true,
+          "water": 1
+        }
+      },
+      "after_text": {
+        "machine": "brewing#1, lid open, water 1, pump ON"
+      }
+    }
+  ],
+  "text": "worlds explored: 15, max depth: 2\nVIOLATION: the pump never runs with the lid open\ninitial:\n  machine: idle, lid closed, water 1, pump off\n1. press brew\n     [machine] PressBrew → brewing#1, lid closed, water 1, pump ON\n     effects: Pump { on: true }, ArmBrewTimer { generation: 1 }\n2. lid opens\n     [machine] LidOpened → brewing#1, lid open, water 1, pump ON\n"
+}

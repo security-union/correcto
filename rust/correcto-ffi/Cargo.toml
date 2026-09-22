@@ -1,0 +1,11 @@
+[package]
+name = "correcto-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Correcto for Swift and Python via UniFFI: drive and check any registered model, with state as JSON."
+
+[dependencies]
+correcto-core = { workspace = true }
+serde_json = { workspace = true }
+uniffi = { workspace = true }

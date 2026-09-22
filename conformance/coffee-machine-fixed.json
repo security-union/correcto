@@ -1,0 +1,9 @@
+{
+  "model": "coffee-machine",
+  "worlds_explored": 60,
+  "max_depth": 6,
+  "exhaustive": true,
+  "invariant": null,
+  "steps": [],
+  "text": "worlds explored: 60, max depth: 6\nall invariants hold\n"
+}

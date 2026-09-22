@@ -1,0 +1,11 @@
+[package]
+name = "coffee-machine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Correcto coffee machine: one model, checked in Rust, driven from Swift, Python and the browser."
+
+[dependencies]
+correcto-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

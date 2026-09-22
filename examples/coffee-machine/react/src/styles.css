@@ -1,0 +1,26 @@
+/* Only what Mantine can't do: the machine schematic. */
+.machine-svg svg { width: 100%; height: auto; display: block; }
+.body { fill: var(--mantine-color-gray-0); stroke: var(--mantine-color-gray-3); }
+.tank { fill: #fff; stroke: var(--mantine-color-gray-5); }
+.water-level { fill: var(--mantine-color-blue-6); opacity: 0.85; transition: height 320ms ease, y 320ms ease; }
+.lid { transform-origin: 26px 66px; transition: transform 320ms ease; }
+.lid.open { transform: rotate(-55deg); }
+.lid-plate { fill: var(--mantine-color-gray-6); }
+.lid-plate.open { fill: var(--mantine-color-red-7); }
+.lid-knob { fill: var(--mantine-color-gray-6); }
+.pipe { stroke: var(--mantine-color-gray-5); stroke-width: 3; }
+.pump-body { fill: var(--mantine-color-gray-3); stroke: var(--mantine-color-gray-5); transition: fill 200ms; }
+.pump-body.on { fill: var(--mantine-color-orange-6); }
+.pump-body.on.alarm { fill: var(--mantine-color-red-7); }
+.heater { fill: #fff; stroke: var(--mantine-color-gray-5); }
+.heater.on { fill: var(--mantine-color-orange-1); }
+.spout { fill: var(--mantine-color-gray-5); }
+.cup { fill: #fff; stroke: var(--mantine-color-gray-5); }
+.cup-fill { fill: var(--mantine-color-orange-6); }
+.brewing .cup-fill { animation: fill 3s linear forwards; }
+@keyframes fill { from { height: 0; y: 176px; } to { height: 34px; y: 142px; } }
+.label { font-family: var(--mantine-font-family); font-size: 11px; fill: var(--mantine-color-gray-7); }
+@media (prefers-reduced-motion: reduce) {
+  .lid, .water-level, .pump-body { transition: none; }
+  .brewing .cup-fill { animation: none; height: 34px; y: 142px; }
+}

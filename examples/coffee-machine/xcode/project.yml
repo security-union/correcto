@@ -1,0 +1,86 @@
+# xcodegen spec. Generate the project with `make coffee-xcode` (xcodegen comes from nix-shell).
+# The .xcodeproj is generated and gitignored; this file is the source of truth.
+name: CoffeeMachine
+options:
+  bundleIdPrefix: dev.securityunion.correcto
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+  xcodeVersion: "16.0"
+packages:
+  coffee:
+    path: ../swift
+  correctocoffee:
+    path: ../bindings/CorrectoCoffee
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGNING_ALLOWED: NO
+targets:
+  CoffeeMachine-iOS:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: coffee
+        product: CoffeeMachineUI
+    settings:
+      base:
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1,2"
+  CoffeeMachine-macOS:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    dependencies:
+      - package: coffee
+        product: CoffeeMachineUI
+  CoffeeMachineRust-iOS:
+    type: application
+    platform: iOS
+    sources: [SourcesRust]
+    dependencies:
+      - package: correctocoffee
+        product: CorrectoCoffee
+    settings:
+      base:
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1,2"
+  CoffeeMachineRust-macOS:
+    type: application
+    platform: macOS
+    sources: [SourcesRust]
+    dependencies:
+      - package: correctocoffee
+        product: CorrectoCoffee
+schemes:
+  CoffeeMachineRust-iOS:
+    build:
+      targets:
+        CoffeeMachineRust-iOS: all
+    run:
+      config: Debug
+  CoffeeMachineRust-macOS:
+    build:
+      targets:
+        CoffeeMachineRust-macOS: all
+    run:
+      config: Debug
+  CoffeeMachine-iOS:
+    build:
+      targets:
+        CoffeeMachine-iOS: all
+    run:
+      config: Debug
+  CoffeeMachine-macOS:
+    build:
+      targets:
+        CoffeeMachine-macOS: all
+    run:
+      config: Debug

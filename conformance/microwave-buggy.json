@@ -1,0 +1,40 @@
+{
+  "model": "microwave-buggy",
+  "worlds_explored": 15,
+  "max_depth": 2,
+  "exhaustive": true,
+  "invariant": "the magnetron is never on with the door open",
+  "steps": [
+    {
+      "label": "press start",
+      "machine": "oven",
+      "event": "PressStart",
+      "after": {
+        "oven": {
+          "door": "Closed",
+          "magnetron": true,
+          "phase": "Cooking"
+        }
+      },
+      "after_text": {
+        "oven": "cooking, door closed, magnetron ON"
+      }
+    },
+    {
+      "label": "door opens",
+      "machine": "oven",
+      "event": "OpenDoor",
+      "after": {
+        "oven": {
+          "door": "Open",
+          "magnetron": true,
+          "phase": "Cooking"
+        }
+      },
+      "after_text": {
+        "oven": "cooking, door open, magnetron ON"
+      }
+    }
+  ],
+  "text": "worlds explored: 15, max depth: 2\nVIOLATION: the magnetron is never on with the door open\ninitial:\n  oven: idle, door closed, magnetron off\n1. press start\n     [oven] PressStart → cooking, door closed, magnetron ON\n     effects: Magnetron { on: true }, ArmCookTimer\n2. door opens\n     [oven] OpenDoor → cooking, door open, magnetron ON\n"
+}

@@ -1,0 +1,27 @@
+{
+  "name": "correcto",
+  "version": "0.1.0",
+  "description": "Model-first software development: write the model, prove its rules, build the app on it.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./zustand": "./src/zustand.ts"
+  },
+  "files": [
+    "src",
+    "engine"
+  ],
+  "peerDependencies": {
+    "zustand": ">=4.5"
+  },
+  "peerDependenciesMeta": {
+    "zustand": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "zustand": "^5.0.15"
+  }
+}
