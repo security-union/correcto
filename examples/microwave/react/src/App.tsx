@@ -3,20 +3,24 @@ import { Alert, Anchor, Badge, Box, Button, Code, Container, Divider, Grid, Grou
 import { explore, type CheckResult } from "correcto";
 import { useCallback, useState } from "react";
 import { useStore } from "zustand";
-import hardwareSource from "./hardware?raw";
 import { OvenSchematic } from "./OvenSchematic";
 import { buggyMicrowave, describe, environment, microwave, rules, transitionRules, type MicrowaveEvent, type MicrowaveState } from "./microwave";
 import microwaveSource from "./microwave?raw";
 import plainSource from "./plainStore?raw";
 import { makeMicrowaveStore, type MicrowaveStore } from "./store";
-import storeSource from "./store?raw";
 import "./styles.css";
 
-// Every code block on this page is cut from a file that runs on this page, at its `// ---- name`
-// markers. Parts marked skip…endskip are shown as "// …".
+// Every code block on this page is cut from a file that runs on this page, between a
+// `// ---- name` line and the next `// ---- end` (or `// ---- end name`, for a block inside
+// another). Parts marked skip…endskip are shown as "// …".
 const sliceOf = (source: string, name: string): string => {
-  const found = source.match(new RegExp(`// ---- ${name}\\n([\\s\\S]*?)^[ \\t]*// ---- end$`, "m"));
-  return found ? found[1].trimEnd() : `// (${name} not found)`;
+  const found = source.match(new RegExp(`// ---- ${name}\\n([\\s\\S]*?)^[ \\t]*// ---- end(?: ${name})?$`, "m"));
+  return found ? dedent(found[1].trimEnd()) : `// (${name} not found)`;
+};
+const dedent = (code: string): string => {
+  const indents = code.split("\n").filter((line) => line.trim()).map((line) => line.match(/^[ \t]*/)![0].length);
+  const common = Math.min(...indents);
+  return code.split("\n").map((line) => line.slice(common)).join("\n");
 };
 const slice = (name: string) => sliceOf(microwaveSource, name);
 const elide = (code: string): string =>
@@ -26,10 +30,6 @@ const elide = (code: string): string =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-const usualTests = `test("start() turns the magnetron on")          // passes
-test("the timer turns the magnetron off")        // passes
-test("openDoor() when idle changes nothing")     // passes`;
-
 const storeInYourApp = `import { create } from "zustand";
 import { model } from "correcto/zustand";
 import { microwave } from "./microwave";  // the logic, once
@@ -38,26 +38,14 @@ import { hardware } from "./hardware";    // the side effects, once
 export const useMicrowave = create(model(microwave, undefined, hardware));
 
 // in a component
-const phase = useMicrowave((store) => store.phase);
-const send  = useMicrowave((store) => store.send);
+const send = useMicrowave((store) => store.send);
 <Button onClick={() => send({ type: "pressStart" })}>Start</Button>`;
 
-const testFile = `import { explore } from "correcto";
-import { buggyMicrowave, environment, rules, transitionRules, describe } from "./microwave";
-
-const result = await explore(buggyMicrowave, {
-  machines: { oven: buggyMicrowave.initial() },
-  environment, rules, transitionRules, describe,
-});
-result.worlds_explored;   // 15
-result.invariant;         // "the magnetron is never on with the door open"
-result.steps;             // [{ label: "press start", … }, { label: "door opens", … }]`;
-
 const chapters = [
-  { id: "case", n: 1, label: "The case study", title: "A microwave, from the model checking textbook" },
-  { id: "usual", n: 2, label: "The usual way", title: "The store everyone writes, and the fix everyone adds" },
+  { id: "case", n: 1, label: "The oven", title: "A microwave, straight out of the textbook" },
+  { id: "usual", n: 2, label: "The usual way", title: "How everyone fixes it, and why that's the bug" },
   { id: "model", n: 3, label: "Model first", title: "One function, one rule, every order" },
-  { id: "wire", n: 4, label: "Wire it up", title: "The same Zustand store, with the model installed" },
+  { id: "wire", n: 4, label: "Wire it up", title: "Same Zustand store, model installed" },
 ];
 
 function Chapter({ id, children }: { id: string; children: React.ReactNode }) {
@@ -72,16 +60,14 @@ function Chapter({ id, children }: { id: string; children: React.ReactNode }) {
 }
 
 /** A named code block: what it is, which file it comes from, then the code. */
-function Listing({ title, file, code, language = "tsx", small = false }: {
-  title: string; file: string; code: string; language?: string; small?: boolean;
-}) {
+function Listing({ title, file, code, language = "tsx" }: { title: string; file: string; code: string; language?: string }) {
   return (
     <Paper withBorder radius="md" mb="md" style={{ overflow: "hidden", borderLeft: "4px solid var(--mantine-color-indigo-5)" }}>
       <Group justify="space-between" px="md" py={6} bg="var(--mantine-color-gray-0)" style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}>
         <Text fz="sm" fw={600}>{title}</Text>
         <Code fz="xs" c="dimmed" bg="transparent">{file}</Code>
       </Group>
-      <CodeHighlight code={elide(code)} language={language} radius={0} fz={small ? "xs" : undefined} withCopyButton={false} defaultExpanded />
+      <CodeHighlight code={elide(code)} language={language} radius={0} withCopyButton={false} defaultExpanded />
     </Paper>
   );
 }
@@ -206,13 +192,12 @@ export function App() {
             Tests cover the event orders you thought of. The world sends the others.
           </Text>
           <Text fz="lg" mb="md">
-            Nobody writes Mealy state machines in their apps. They should. Every app already is one. The machine exists, nobody
-            wrote it down, so the logic sits wherever the last engineer left it, guarded by whatever they remembered. Written down as
-            one pure function, the logic becomes math. Math has proofs.
+            Nobody writes Mealy state machines in their apps. They should. Every app already is one, it's just spread across a
+            store, some hooks and a timer, held together by whatever the last person remembered to check. Write it down as one
+            pure function and it becomes math. Math has proofs.
           </Text>
           <Text fz="lg" c="dimmed" mb="lg">
-            Correcto is model-first development: one function, its rules written next to it, and a check that runs every order
-            events can arrive in. Five minutes, on the textbook microwave, with a live oven on the page. Every code block runs here.
+            Five minutes, on the textbook microwave. The oven on the right is live, and every code block runs on this page.
           </Text>
           <Group gap="sm">
             <Button component="a" href="#model">Jump to the demo</Button>
@@ -226,21 +211,17 @@ export function App() {
         <Chapter id="case">
           <Box maw="70ch">
             <Text fz="lg" mb="md">
-              Clarke, Grumberg and Peled open chapter 4 of <i>Model Checking</i> with a microwave oven. Every CS program that
-              teaches verification reaches for the same one, because the rule needs no explanation and the bug is visible from
-              across the room. Door open, magnetron off. Everyone has trusted their hand to that rule while pulling a plate out
-              early.
+              The example I give people is the one from Clarke, Grumberg and Peled's <i>Model Checking</i>, chapter 4. A
+              microwave. One rule everybody already trusts with their hand: door open, magnetron off.
             </Text>
             <Text mb="md">
-              The oven has Start, Stop, a door, a cook timer and a magnetron. Start with the door closed heats for the set time,
-              then beeps. Stop cancels. Start with the door open is an error until the door closes. Four events from a person, one
-              from a timer, one rule about the magnetron.
+              The oven has Start, Stop, a door and a cook timer. That's four events from a person and one from a clock, and
+              the store sees them one at a time in whatever order they show up. Three events have six orders. Six have seven
+              hundred and twenty. Nobody tests seven hundred and twenty orders.
             </Text>
             <Text>
-              Build the oven as a UI and the rule stops being obvious. The door is a sensor, not a button. The world opens the
-              door whenever someone pulls the handle, including one tick after Start. Two sources of events, the person and the
-              timer, and a store sees them one at a time, in whatever order they land. Three events have six orders. Six events
-              have seven hundred and twenty.
+              The door is the interesting one. It's not a button in the UI, it's the physical world, and the physical world
+              opens it one tick after Start.
             </Text>
           </Box>
         </Chapter>
@@ -248,29 +229,24 @@ export function App() {
         <Chapter id="usual">
           <Box maw="70ch">
             <Text mb="md">
-              Here is the oven as a Zustand store, the shape most React projects start with. Actions set fields and call hardware
-              inline. The cook time is four seconds on this page.
+              Here's the oven as a plain Zustand store, the shape most React projects start with. Actions set fields and poke
+              hardware inline. The whole thing is fifty lines and I'll spare you most of them. This is the line that matters:
             </Text>
-            <Listing title="The store most React projects start with" file="plainStore.ts" code={sliceOf(plainSource, "plain")} />
-            <Text mb="sm">The usual tests pass:</Text>
-            <Listing title="The usual tests" file="your test file" code={usualTests} />
+            <Listing title="The door handler, first draft" file="plainStore.ts" code={sliceOf(plainSource, "plainDoor")} />
             <Text mb="md">
-              Open the door mid-cook and the magnetron stays on, because <Code>openDoor</Code> only sets the door. The code
-              that turns the magnetron off hangs off the Stop button and the timer, not the door. None of the tests opens the door
-              while cooking, so the tests stay green.
+              Open the door mid-cook and the magnetron stays on, because this only sets the door. The code that cuts the
+              magnetron hangs off Stop and off the timer, not off the door. The tests are green, because none of them opens
+              the door while cooking.
             </Text>
+            <Text mb="md">So someone adds the fix everybody adds:</Text>
+            <Listing title="The door handler, after the bug report" file="plainStore.ts" code={sliceOf(plainSource, "patchedDoor")} />
             <Text mb="md">
-              The usual fix: <Code>openDoor</Code> also cuts the magnetron and kills the timer. The timer handle has to live
-              somewhere now, so a variable appears next to the store.
+              It works. Look at what it encodes, though. The rule now lives in one engineer's memory. Every action that touches
+              the magnetron has to remember the door. The timer callback has to remember the door. Whoever adds Defrost next
+              year has to know the rule exists. This is one place where someone remembered, and the tests check exactly the
+              orders someone thought of.
             </Text>
-            <Listing title="The usual fix" file="plainStore.ts" code={sliceOf(plainSource, "patched")} />
-            <Text mb="md">
-              Tests go green. The oven works. Look at what got encoded. The rule now lives in one engineer's memory. Every action
-              touching the magnetron has to remember the door. The timer callback has to remember the door. The next person has to
-              know the rule exists before adding Defrost. This store holds one place where someone remembered the rule, and the
-              tests check exactly the orders someone thought of.
-            </Text>
-            <Text>The stuck magnetron was a symptom. The missing rule is the bug.</Text>
+            <Text>The stuck magnetron was the symptom. The missing rule is the bug.</Text>
           </Box>
         </Chapter>
 
@@ -279,71 +255,61 @@ export function App() {
             <Stack gap={0}>
               <Chapter id="model">
                 <Text mb="md">
-                  Same oven, one function. State and event in, state and effects out. Effects are data. Nothing inside the
-                  function touches hardware. The four actions become five events, the timer running out now being one of them,
-                  and the side effects the actions used to perform become values the function returns.
+                  Same oven, one function. State and an event go in, the next state and a list of effects come out. Effects
+                  are data, like <Code>{"{ type: \"magnetron\", on: false }"}</Code>. Nothing inside the function touches
+                  hardware. The whole model is a hundred lines in <Code>microwave.ts</Code>; here's the door case, written the way the plain store had it,
+                  magnetron forgotten, so the checker has something to find:
                 </Text>
-                <Listing title="State, events and effects" file="microwave.ts" code={slice("types")} />
-                <Listing title="The model: one function" file="microwave.ts" code={slice("step")} />
+                <Listing title="The door case in the step function" file="microwave.ts" code={slice("stepDoor") + "\n\n" + slice("doorBuggy")} />
                 <Text mb="md">
-                  The function is a Mealy machine with lists as outputs. Mealy puts outputs on transitions, where "cut the
-                  magnetron now" belongs. Moore puts outputs on states, where the screen belongs. One function returns both: the
-                  new state is what React renders, the effect list is what the hardware performs. The bug in this oven is a missing
-                  output on one transition, and in a Mealy machine a missing output is a value you point at.
-                </Text>
-                <Text mb="md">Here is that transition, written the way the plain store had it, magnetron forgotten, so the checker has something to find:</Text>
-                <Listing title="The door opens while cooking, with the bug" file="microwave.ts" code={slice("doorBuggy")} />
-                <Text mb="md">
-                  The rule sits next to the model, in a form the checker reads. Rules see the whole world, every machine plus its
-                  timers and messages. With one machine, <Code>the(world)</Code> is its state. Correcto calls this a rule. A formal
-                  methods person calls the same thing an invariant.
+                  Now the rule. Not a test that runs one order, a sentence about every state the oven can ever be in. Rules see
+                  the whole world, every machine plus its timers; with one machine, <Code>the(world)</Code> is its state.
+                  Correcto calls this a rule. A formal methods person calls it an invariant. Same thing.
                 </Text>
                 <Listing title="The rule" file="microwave.ts" code={slice("rules")} />
-                <Text mb="md">And the environment: what the world is allowed to do to the oven, and how often.</Text>
-                <Listing title="The environment: what can happen" file="microwave.ts" code={slice("environment")} />
+                <Text mb="md">
+                  Last, the environment: what the world is allowed to do to the oven and how often. Press Start twice, open and
+                  close the door twice, press Stop once, and the timer fires whenever it's armed. That's the domain. The
+                  checker tries every order of those, breadth first, so the first rule it breaks comes with the shortest path.
+                </Text>
                 <Box hiddenFrom="md" mb="md">{ovenPanel("oven")}</Box>
                 <Text mb="md">
-                  The oven beside this text runs the model above, bug included. Press Start, open the door while idle, watch
-                  the countdown finish. The banner says the rule holds, which is what the usual tests see. Now press Find the bug.
+                  The oven beside this text is running that model, bug included. Play with it, it works. Then press the button.
                 </Text>
                 <Button size="md" loading={busy && hasBug} onClick={() => check(true)} mb="md">Find the bug</Button>
                 <Text mb="md">
-                  The checker walks every order of events breadth first, so the first violation carries the shortest trace. Two
-                  moves: press Start, open the door. The oven replays both and stays there. Nobody told Correcto which order to
-                  try. The checker had the rule, the environment and the budgets, and nothing else.
+                  Two moves: press Start, open the door. The oven replays them and stops there. Nobody told Correcto which order
+                  to try. It had the rule and the domain, nothing else.
                 </Text>
                 <Listing title="What Correcto printed" file="checker output" language="plaintext" code={result?.forBuggy ? result.report.text : "Press Find the bug."} />
                 <Text mb="md">
-                  That ran in the browser for the demo. In a project the same call sits in a test file, against the same model
-                  object the store uses.
+                  In a project that same call sits in a Vitest file against the same model object the store uses. Here it ran
+                  in your browser.
                 </Text>
-                <Listing title="The test that ran it" file="microwave.test.ts" code={testFile} />
                 <Title order={3} fz="lg" mt="xl" mb="sm">The fix, and the proof</Title>
                 <Text mb="md">
-                  The fix is the missing output. Opening the door mid-cook pauses: magnetron off, countdown held. Close the door and
-                  press Start to carry on. One transition changes and nothing else does.
+                  The fix is the missing output. Opening the door mid-cook pauses: magnetron off, countdown held. One function
+                  changes and nothing else does.
                 </Text>
-                <Grid gap="md" mb="md">
-                  <Grid.Col span={{ base: 12, sm: 6 }}>
-                    <Listing title="Before" file="microwave.ts" code={slice("doorBuggy")} small />
-                  </Grid.Col>
-                  <Grid.Col span={{ base: 12, sm: 6 }}>
-                    <Listing title="After" file="microwave.ts" code={slice("doorFixed")} small />
-                  </Grid.Col>
-                </Grid>
+                <Listing title="The door opens while cooking, fixed" file="microwave.ts" code={slice("doorFixed")} />
                 <Button size="md" color="green" loading={busy && !hasBug} onClick={() => check(false)} mb="md">Check the fixed version</Button>
                 <Text mb="md">
-                  Thirty-eight states this time, the pause and resume paths included, and every one keeps the rule. The badge now
-                  reads verified. Before the passing check, the honest word was fixed.
+                  Thirty-eight states this time, pause and resume included, and every one keeps the rule. The badge flips to
+                  verified. Until that check passed, the honest word was fixed.
                 </Text>
-                <Alert variant="light" color="indigo" radius="md">
-                  <Text fw={500} mb={4}>Nobody wrote a test called "door opens while cooking."</Text>
+                <Alert variant="light" color="indigo" radius="md" mb="md">
+                  <Text fw={500} mb={4}>Nobody wrote a test called "door opens while cooking".</Text>
                   <Text>
-                    A passing test says one order is fine. A passing check says no order in the budget breaks the rule. Types
-                    don't catch this one either. The bug is a missing transition, and no type says "opening the door must change
-                    the phase." Types for the shapes, the checker for the transitions.
+                    A passing test says one order is fine. A passing check says no order in the domain breaks the rule. Types
+                    don't catch this one either; the bug is a missing transition, and no type says "opening the door must
+                    change the phase". Types for the shapes, the checker for the transitions.
                   </Text>
                 </Alert>
+                <Text c="dimmed" fz="sm">
+                  Why Mealy, for the people who want the name: outputs sit on the transitions, which is where "cut the magnetron
+                  now" belongs. Moore machines put outputs on states, which is where a screen belongs. One function gives you
+                  both: the next state is what React renders, the effect list is what the hardware does.
+                </Text>
               </Chapter>
             </Stack>
           </Grid.Col>
@@ -355,31 +321,20 @@ export function App() {
         <Chapter id="wire">
           <Box maw="70ch">
             <Text mb="md">
-              The verified function is the one that runs. Zustand stays Zustand: <Code>create</Code>, selectors, devtools,
-              persist, all unchanged. Correcto is one middleware, <Code>model(...)</Code>, in place of the object literal, and
-              <Code>send</Code> replaces the actions.
+              The verified function is the one that ships. Zustand stays Zustand, selectors and devtools and all. Correcto is one
+              middleware in place of the object literal, and <Code>send</Code> replaces the actions. Every effect the function
+              returns goes to one hardware function, which is where the real <Code>setTimeout</Code> and the real relay live.
             </Text>
             <Listing title="Your store, with the model installed" file="store.ts" code={storeInYourApp} />
-            <Text mb="md">
-              On every <Code>send</Code> the middleware runs the function, writes the next state, and hands each returned
-              effect to the hardware function in order. This page's store is exactly that, plus a switch between the buggy and
-              fixed models for the demo:
-            </Text>
-            <Listing title="This page's store" file="store.ts" code={sliceOf(storeSource, "store")} />
-            <Text mb="md">
-              The hardware function is the only code that performs anything. The magnetron relay is a log line here. The cook
-              timer is the same <Code>setTimeout</Code> the plain store had, in one place now, reporting back by sending an event.
-            </Text>
-            <Listing title="The hardware function" file="hardware.ts" code={sliceOf(hardwareSource, "hardware")} />
             <Listing title="Install and check" file="terminal" language="bash" code={"npm install correcto zustand\nnpx vitest"} />
             <Text mb="md">
-              Install, write the step function, write the rule, run the check. A pass is a proof about the model you wrote. A
-              failure is the shortest event sequence breaking your rule, replayed.
+              Write the function, write the rule, run the check. A pass is a proof about the model you wrote. A failure is the
+              shortest event sequence that breaks your rule, replayed.
             </Text>
             <Text c="dimmed">
-              The honest part. The checker's engine is Rust compiled to WebAssembly, shipped in the package. Correcto proves
-              safety only: nothing bad happens, not that the food gets hot. The search is bounded by budgets, or it never ends.
-              The same framework exists for Swift and Rust today.
+              The honest part. Correcto proves safety only: nothing bad happens, not that the food gets hot. The domain is
+              bounded by budgets, or the search never ends. The checker's engine is Rust compiled to wasm and ships inside the
+              package. The same framework exists for Swift and Rust.
             </Text>
           </Box>
         </Chapter>
@@ -391,8 +346,9 @@ export function App() {
 
         <Divider my={48} />
         <Text c="dimmed" fz="sm" maw="70ch">
-          Everything on this page is in the Correcto repo under <Code>examples/microwave/react</Code>. The framework is{" "}
-          <Code>typescript/</Code>; the same framework exists as <Code>swift/</Code> and <Code>rust/</Code>.
+          Everything on this page is in the Correcto repo under <Code>examples/microwave/react</Code>: the model in{" "}
+          <Code>microwave.ts</Code>, the plain store in <Code>plainStore.ts</Code>, the hardware in <Code>hardware.ts</Code>.
+          The framework is <Code>typescript/</Code>, with the same framework as <Code>swift/</Code> and <Code>rust/</Code>.
           The example is the microwave oven from Clarke, Grumberg and Peled, <i>Model Checking</i>, chapter 4.
         </Text>
       </Container>

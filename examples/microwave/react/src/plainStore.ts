@@ -42,7 +42,9 @@ export const usePlainMicrowave = create<MicrowaveStore>()((set, get) => ({
     } else if (get().phase === "error") set({ phase: "idle" });
   },
 
+  // ---- plainDoor
   openDoor: () => set({ door: "open" }),
+  // ---- end plainDoor
   // ---- skip
   closeDoor: () => set({ door: "closed", phase: get().phase === "error" ? "idle" : get().phase }),
   // ---- endskip
@@ -84,6 +86,7 @@ export const usePatchedMicrowave = create<MicrowaveStore>()((set, get) => ({
   },
   // ---- endskip
 
+  // ---- patchedDoor
   openDoor: () => {
     if (get().phase === "cooking") {          // the fix: remember the rule here
       if (cookTimer) clearTimeout(cookTimer);
@@ -92,6 +95,7 @@ export const usePatchedMicrowave = create<MicrowaveStore>()((set, get) => ({
     }
     set({ door: "open" });
   },
+  // ---- end patchedDoor
   // ---- skip
   closeDoor: () => set({ door: "closed", phase: get().phase === "error" ? "idle" : get().phase }),
   // ---- endskip

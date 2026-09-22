@@ -71,9 +71,11 @@ function microwaveStep(onDoorOpenedWhileCooking: (state: MicrowaveState) => Step
         if (state.phase === "paused") return [{ ...state, phase: "idle" }, [{ type: "cancelCookTimer" }]];
         if (state.phase === "error") return [{ ...state, phase: "idle" }, []];
         return ignore(state);
+      // ---- stepDoor
       case "openDoor":
         if (state.phase === "cooking") return onDoorOpenedWhileCooking(state);
         return [{ ...state, door: "open" }, []];
+      // ---- end stepDoor
       // ---- skip
       case "closeDoor":
         if (state.phase === "error") return [{ ...state, door: "closed", phase: "idle" }, []];
@@ -107,18 +109,16 @@ export const rules: Rule<MicrowaveState>[] = [
     (world) => the(world).phase !== "paused" || !the(world).magnetron),
   always("cooking means the cook timer is armed",
     (world) => (the(world).phase === "cooking") === world.timers.armed.length > 0),
-  // ---- endskip
   quiescent("when nothing more can happen, the oven is not cooking",
     (world) => the(world).phase !== "cooking"),
+  // ---- endskip
 ];
+// ---- end
 
-// ---- skip
 export const transitionRules: TransitionRule<MicrowaveState, MicrowaveEvent, MicrowaveEffect>[] = [
   transition("a timer that fires when not cooking is a no-op",
     (change) => change.event.type !== "timerDone" || change.before.phase === "cooking" || change.ignored),
 ];
-// ---- endskip
-// ---- end
 
 // ---- environment
 // What can happen, and how often. The checker tries every order of these.
