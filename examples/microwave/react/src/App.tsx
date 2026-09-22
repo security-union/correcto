@@ -153,7 +153,8 @@ export function App() {
         </Text>
       )}
       <Group mt="md" gap="xs" justify="space-between">
-        <Text fz="sm" c="dimmed">Use the oven: click the door, start and stop.</Text>
+        {/* A hint for first-time visitors, hidden once a result is on screen so it can't be misread as the trace. */}
+        <Text fz="sm" c="dimmed">{result && !busy ? "" : "Try it yourself: press start, open the door, press stop."}</Text>
         <Button variant="default" size="xs" disabled={busy} onClick={() => setBundle(make(hasBug))}>Reset</Button>
       </Group>
       <Text fz="xs" c="dimmed" mt="sm">
