@@ -6,7 +6,47 @@ hold. Correcto checks that model against every order things can happen in and ha
 the shortest path to any broken rule, then runs the same model in production and binds
 it to your screens. The bugs you can't reproduce never get written.
 
-Swift package, early, API will move. Rust core for Kotlin is planned.
+## Motivation
+
+Conventional software development can feel like whack-a-mole. You patch one failure mode
+and uncover another, then you get comfortable by adding a regression test for the case you
+just saw.
+
+Once a system has enough variables, testing stops being a guarantee. You can't enumerate
+every order things happen in, so you cover the edge cases you thought of and hope the rest
+never come up.
+
+The usual answer is more samples. Parameter sweeps, fuzzing, property tests: run the system
+over a range of inputs instead of one, and let the range find what you didn't think of. That
+works, and you should keep doing it. A sweep is how you find the scenario you never
+imagined. What a sweep can't do is prove a rule. A rule says something never happens, which
+is a claim about every state the system can reach, and sampling states, however many, only
+ever says "not yet".
+
+Formal modeling takes that second question head on. It gives you the vocabulary and the
+tooling to state the rules your system must keep and to prove them over every reachable
+state, instead of sampling them.
+
+The example I give people is basic kinematics. You know `v = d/t`. Do you write a test for
+every distance and every time? Does the equation hold at `t = 10`, at `100`, at `10¹⁰`? You
+don't check, because the equation holds for every `d` and `t` in its domain.[^domain] Notice
+what experiments were for: not proving the equation, but finding the edge of its domain, the
+scales where you need a different model. Sweeps map the domain. The model proves what holds
+inside it.
+
+Software deserves the same split. Sweep to find interesting scenarios, to measure
+quantities, and to check the seam where the model meets real hardware. Write a rule for
+anything that must never happen, and let a checker walk every order of events to prove it.
+One invariant replaces a family of tests, and the checker's walk is a complete sweep of the
+model, not a sample of it.
+
+[^domain]: Yes, the domain has edges, and that is the point. Near the speed of light,
+    time depends on who is measuring it and velocities stop adding the way this equation
+    assumes; you need special relativity. At quantum scales a particle has no definite
+    position and velocity at the same time, so `d` and `t` stop being the quantities you
+    thought you had. Classical kinematics is exact inside its domain and silent outside it.
+    A Correcto model is the same: the environment and its budgets are the domain, the rules
+    are proved everywhere inside it, and the model says nothing about what happens outside.
 
 ## The pattern you already know
 
