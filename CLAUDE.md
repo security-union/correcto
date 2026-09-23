@@ -52,7 +52,8 @@ and the hermetic Rust build. Python is always Nix's (`make python`), never the s
 - Iterate machines in sorted order everywhere; exploration must be deterministic.
 - Breadth-first search is deliberate: the first violation has the shortest trace. Keep it.
 
-Docs: `README.md` (the pitch and the coffee machine), `docs/GETTING-STARTED.md` (your own
+Docs: `README.md` (the pitch, framework-first: the microwave in TypeScript, then a Swift
+section holding the coffee machine and all Swift code), `docs/GETTING-STARTED.md` (your own
 model in ten steps), `docs/DESIGN.md` (definitions, checker, method), `docs/RUST-CORE.md`
 (layout, generic bindings), `examples/handshake/README.md` (two machines), `docs/ADOPTION.md`.
 Versions of a model are named by fact: "buggy" / "fixed", "verified" only after a check passes.
