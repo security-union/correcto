@@ -93,6 +93,18 @@ export const microwave = defineModel<MicrowaveState, MicrowaveEvent, MicrowaveEf
 /** The oven with the bug, for the tutorial. */
 export const buggyMicrowave = defineModel<MicrowaveState, MicrowaveEvent, MicrowaveEffect, void>({ initial, step: microwaveStep(doorOpenedBuggy) });
 
+// ---- staleTimer
+// The same oven with one effect removed: Stop turns the heat off and forgets to
+// cancel the countdown. This is the plain store's uncleared setTimeout, as a model.
+export const staleTimerMicrowave = defineModel<MicrowaveState, MicrowaveEvent, MicrowaveEffect, void>({
+  initial,
+  step: (state, event) =>
+    event.type === "pressStop" && state.phase === "cooking"
+      ? [{ ...state, phase: "idle", magnetron: false }, [{ type: "magnetron", on: false }]]
+      : microwaveStep(doorOpenedFixed)(state, event),
+});
+// ---- end staleTimer
+
 /** "idle, door closed, magnetron off": the same line every Correcto core prints. */
 export function describe(state: MicrowaveState): string {
   return `${state.phase}, door ${state.door}, magnetron ${state.magnetron ? "ON" : "off"}`;
@@ -107,8 +119,10 @@ export const rules: Rule<MicrowaveState>[] = [
     (world) => the(world).magnetron === (the(world).phase === "cooking")),
   always("paused means the door was opened mid-cook and the heat is off",
     (world) => the(world).phase !== "paused" || !the(world).magnetron),
+  // ---- endskip
   always("cooking means the cook timer is armed",
     (world) => (the(world).phase === "cooking") === world.timers.armed.length > 0),
+  // ---- skip
   quiescent("when nothing more can happen, the oven is not cooking",
     (world) => the(world).phase !== "cooking"),
   // ---- endskip

@@ -25,6 +25,7 @@ export const usePlainMicrowave = create<MicrowaveStore>()((set, get) => ({
   phase: "idle",
   magnetron: false,
 
+  // ---- plainStart
   start: () => {
     const state = get();
     if (state.phase !== "idle") return;
@@ -35,6 +36,7 @@ export const usePlainMicrowave = create<MicrowaveStore>()((set, get) => ({
       set({ phase: "idle", magnetron: false }); magnetronPower(false); beep();
     }, COOK_MS);
   },
+  // ---- end plainStart
 
   stop: () => {
     if (get().phase === "cooking") {
