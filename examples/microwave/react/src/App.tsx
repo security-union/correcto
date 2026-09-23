@@ -346,7 +346,7 @@ export function App() {
               in the hardware function next to the real <Code>setTimeout</Code>. State stays plain data, which is what lets
               the checker compare two of them.
             </Text>
-            <Listing title="Install and check" file="terminal" language="bash" code={"npm install correcto zustand\nnpx vitest"} />
+            <Listing title="Install and check" file="terminal" language="bash" code={"# pre-1.0, not on npm yet: clone and link\ngit clone https://github.com/security-union/correcto.git\nnpm install /path/to/correcto/typescript zustand\nnpx vitest"} />
             <Text mb="md">
               One model file, a handful of rules, about ten lines of environment, in a Vitest file, in well under a second. A
               pass is a proof about the model you wrote. A failure is the shortest event sequence that breaks a rule, replayed.

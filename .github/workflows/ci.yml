@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Everything Nix can build hermetically: the Rust crates and their tests, the
+  # checker engine for wasm32, both React pages under tsc and Vitest, the Python
+  # surface running the checker, and swiftlint. One derivation per check.
+  hermetic:
+    name: nix-build release.nix
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command
+      - run: nix-build release.nix --no-out-link
+
+  # The one half Nix cannot run: nixpkgs' Swift cannot target Apple platforms,
+  # so the Swift framework and the Swift examples build with Xcode's toolchain.
+  swift:
+    name: swift test
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift test
+      - name: examples
+        run: |
+          cd examples/coffee-machine/swift && swift test
+          cd ../../handshake/swift && swift test
+
+  # Cargo on its own, so a Rust-only failure is legible without reading a Nix log.
+  rust:
+    name: cargo test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --exclude correcto-engine-wasm

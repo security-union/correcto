@@ -2,6 +2,27 @@
   "name": "correcto",
   "version": "0.1.0",
   "description": "Model-first software development: write the model, prove its rules, build the app on it.",
+  "keywords": [
+    "state machine",
+    "model checking",
+    "formal methods",
+    "invariants",
+    "zustand",
+    "react",
+    "mealy",
+    "verification",
+    "concurrency",
+    "testing"
+  ],
+  "homepage": "https://github.com/security-union/correcto#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/security-union/correcto.git",
+    "directory": "typescript"
+  },
+  "bugs": {
+    "url": "https://github.com/security-union/correcto/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

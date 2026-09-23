@@ -1,0 +1,7 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question about modelling
+    url: https://github.com/security-union/correcto/discussions
+    about: >
+      Not sure what belongs in the state, how to bound an environment, or which rule
+      expresses what you mean? Ask here rather than opening a bug.

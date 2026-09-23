@@ -1,15 +1,49 @@
 # Correcto
 
-A framework for model-first software development. Write the model first: the state,
-the events that can arrive, the effects it may ask for, and the rules that must always
-hold. Correcto checks that model against every order things can happen in and hands you
-the shortest path to any broken rule, then runs the same model in production and binds
-it to your screens. The bugs you can't reproduce never get written.
+[![CI](https://github.com/security-union/correcto/actions/workflows/ci.yml/badge.svg)](https://github.com/security-union/correcto/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![TypeScript · Swift · Rust](https://img.shields.io/badge/TypeScript%20%C2%B7%20Swift%20%C2%B7%20Rust-informational)](#rust-python-and-the-browser)
+
+**Write your app's logic as one pure function, say what must never happen, and let a
+checker try every order events can arrive in.** When a rule breaks you get the shortest
+sequence that breaks it, replayable. When nothing breaks you get a proof, not a passing
+test.
+
+```ts
+// 1. The model: one pure function. Effects are data, nobody performs them here.
+export const microwave = defineModel({ initial, step });
+
+// 2. The rule: a sentence about every state the oven can ever reach.
+always("the magnetron is never on with the door open",
+  (world) => !(the(world).magnetron && the(world).door === "open"));
+
+// 3. The check: in your test file, against the same model the app runs.
+await explore(microwave, { machines: { oven: microwave.initial() }, environment, rules });
+```
+
+```
+worlds explored: 15, max depth: 2
+VIOLATION: the magnetron is never on with the door open
+1. press start
+     [oven] pressStart → cooking, door closed, magnetron ON
+2. door opens
+     [oven] openDoor → cooking, door open, magnetron ON
+```
+
+Nobody wrote a test called "door opens while cooking". The rule was written once and the
+checker found the order, in fifteen milliseconds.
+
+**Five-minute tour:** `make microwave-react` opens the tutorial page, with a live oven and
+a button that runs the checker in front of you. Or read
+[A microwave](#a-microwave) below, which is the same thing.
 
 One framework, four languages. TypeScript, Swift and Rust today, Python through the Rust
 core. The examples below are TypeScript because that is what the tutorial page runs;
 [Swift](#swift) and [Rust, Python and the browser](#rust-python-and-the-browser) have
 their own sections with the same model in them.
+
+> **Status: pre-1.0, not yet published to a registry.** Today you depend on it by path or
+> by git URL, and the API will move. See [Installing](#installing).
 
 ## Motivation
 
@@ -366,13 +400,37 @@ const result = await explore(microwave, {
 ```
 
 Both checks above finish in about fifteen milliseconds. The engine is Rust compiled to
-WebAssembly and ships inside the npm package; it stays in your tests and does not follow a
+WebAssembly and ships inside the package; it stays in your tests and does not follow a
 model import into your app bundle.
 
-```bash
-npm install correcto zustand
-npx vitest
+## Installing
+
+Pre-1.0 and not on a registry yet, so the honest instructions differ by language.
+
+**Swift** works today, because the package manifest is at the repository root:
+
+```swift
+.package(url: "https://github.com/security-union/correcto.git", branch: "main")
 ```
+
+**Rust** works today as a git dependency; the crates are workspace members:
+
+```toml
+correcto-core = { git = "https://github.com/security-union/correcto.git" }
+```
+
+**TypeScript** is not on npm yet, and npm cannot install a package from a subdirectory of
+a git repository, so for now you clone and link:
+
+```bash
+git clone https://github.com/security-union/correcto.git
+cd correcto && make ts-engine          # builds the checker engine once
+cd /path/to/your-app
+npm install /path/to/correcto/typescript zustand
+```
+
+When `correcto` is published this becomes `npm install correcto zustand`. Until then,
+treat the API as moving and pin to a commit.
 
 ## What's in the box
 

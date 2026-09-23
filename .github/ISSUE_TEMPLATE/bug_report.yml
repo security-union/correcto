@@ -1,0 +1,29 @@
+name: Bug report
+description: Something behaves differently from what the docs or the checker say.
+labels: [bug]
+body:
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Which part
+      options: [TypeScript core, Swift package, Rust core, Python surface, the checker itself, docs or examples]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations: { required: true }
+  - type: textarea
+    id: model
+    attributes:
+      label: The smallest model that shows it
+      description: >
+        A step function, its rules and its environment, small enough to paste. If the
+        checker printed a trace, include it; the trace is usually the whole report.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "correcto 0.1.0, node 24, macOS 15"
