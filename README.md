@@ -707,4 +707,5 @@ declare for a hardware call is an outcome that didn't get checked.
 - `examples/microwave`: the textbook oven, the model in Rust and the tutorial page in React.
 - `examples/coffee-machine`, `examples/handshake`: one machine, then two. Each is its own
   package on top of the framework; the framework does not depend on them.
+- `blog/`: engineering notes, including a case study on modelling a shipped iOS app.
 - `CONTRIBUTING.md`: the build matrix and the rules that hold in every implementation.
