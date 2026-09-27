@@ -263,7 +263,7 @@ more can happen, neither device is left mid-capture. That catches the stuck-fore
 shapes without claiming to prove progress, and it is the rule I would write first if I
 could only have one.
 
-### Rule one is already violated
+### Two of these already fail
 
 I traced rule one by hand while writing this, and I do not think it holds today.
 
@@ -291,8 +291,41 @@ the rule, there is a `FakeAlertPresenter` in the test support with no test asser
 this, and "something else probably cleans it up" is exactly the reasoning a checker
 replaces.
 
-That is one rule, found by reading, in the family I expected. The point of writing the
-other thirteen down is not to find them by reading.
+**Rule five is worse, and the shape of it is the whole argument.**
+
+The same one-slot-mailbox pattern appears three times in this codebase. On the photo path,
+`SessionCoordinator.pendingSyncMetadata` is cleared in three places: the timeout, the
+picture arriving, and the session teardown. In the recording pipeline,
+`RecordingPipeline.pendingSyncMetadata` is cleared after the save at line 471. Someone
+learned this lesson twice.
+
+The third instance did not get it. `pendingVideoSyncMetadata` is written at line 1401 when
+a scheduled multicam recording fires, and it is never cleared. Not on timeout, not on
+completion, not in `popToScanning`. Zero cleanup sites.
+
+It is read at line 1998, inside `handleSendVideoResource`, which is the generic path every
+outgoing clip takes; `RecordingPipeline.sendVideoAsResource` emits that message with no
+multicam condition on it. So the read is unguarded:
+
+```swift
+let multicamMeta = pendingVideoSyncMetadata
+let resourceName = multicamMeta?.videoFilename() ?? "video_\(UUID().uuidString).mov"
+if multicamMeta != nil { lastMulticamClipURL = sendVideo.videoURL }
+let staggerDelay = multicamMeta.map { Double($0.cameraIndex - 1) * multicamTransferStaggerSeconds } ?? 0
+```
+
+Record one multicam session. Disconnect, which does not clear it either. Start a fresh
+solo session and record a video. That clip is sent under the previous session's shared
+`RS_` filename, cached as the multicam clip for resend, and delayed by a stagger computed
+from the old camera index. Same static-trace caveat as the alert: I have not reproduced it
+on a device.
+
+Two of three instances of one pattern have cleanup and the third does not. No amount of
+care prevents that, because the rule was never written down anywhere a machine could read
+it. This is the argument for the method stated as a diff.
+
+That is two rules, found by reading, in the two families I expected. The point of writing
+the other twelve down is not to find them by reading.
 
 ## What comes after
 
@@ -340,10 +373,10 @@ interleaving the 761 tests do not cover, in the interaction between a peer loss 
 in-flight capture, because that is where two independent sources meet a state with a
 hidden field.
 
-Reading found one there before the checker did, which is a smaller claim than I wanted to
-make and an honest one. A person can find the first bug of a known shape once they know
-the shape to look for. What a person cannot do is the other thirteen rules across every
-reachable state, and that is still the thing to prove.
+Reading found two there before the checker did, which is a smaller claim than I wanted to
+make and an honest one. Once you know the shape, a person can find instances of it. What a
+person cannot do is hold twelve more rules against every reachable state, and that is
+still the thing to prove.
 
 So the prediction stands, narrowed. Once the slice runs, either the checker finds
 something reading did not, or it does not. If it does not, the honest conclusion is that a
