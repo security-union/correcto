@@ -263,7 +263,7 @@ more can happen, neither device is left mid-capture. That catches the stuck-fore
 shapes without claiming to prove progress, and it is the rule I would write first if I
 could only have one.
 
-### Two of these already fail
+### Three failures, found by reading
 
 I traced rule one by hand while writing this, and I do not think it holds today.
 
@@ -324,8 +324,54 @@ Two of three instances of one pattern have cleanup and the third does not. No am
 care prevents that, because the rule was never written down anywhere a machine could read
 it. This is the argument for the method stated as a diff.
 
-That is two rules, found by reading, in the two families I expected. The point of writing
-the other twelve down is not to find them by reading.
+**The stale field does not just misname a clip. It wedges the camera.**
+
+I published the paragraph above before tracing the consequence, and the consequence is
+worse. The camera does not leave `.cameraTransmittingVideo` when its own send finishes.
+Line 1683 handles the local completion by updating the heads-up display and nothing else.
+The only exits are a stop response, a recording failure, a deferred pop, or a disconnect.
+
+On the happy path with Send Media on, `saveMovieToPhotosAppAndRemotePeer` calls
+`sendVideoAsResource` and deliberately does not emit a stop response. The camera is
+waiting for the receiver. `MulticamController.swift:1616` says so in the code's own words:
+
+> The camera holds `.cameraTransmittingVideo` — where every capture command is dropped —
+> until the receiver confirms the transfer with this echo (the 1:1 monitor's contract).
+
+And the 1:1 monitor's receive callbacks, at lines 2557 and 2614, both open with
+`guard resourceName.hasPrefix("video_") else { return }`. A clip carrying an inherited
+`RS_` name never registers, so no echo is ever sent.
+
+So the full sequence is three steps. Run a multicam take, which sets the field. Later,
+in any ordinary session, record with Send Media on. The clip inherits the `RS_` name, the
+monitor drops it, no echo comes back, and the camera sits in a state where every capture
+command is refused until the link dies. Nothing arms a watchdog on entry; `didEnter` does
+nothing for that state.
+
+**A photo that arrives late is lost on the phone and saved on the watch.**
+
+`inCamera` has no handler for a picture arriving. The three handlers live at 1454, inside
+the taking-picture state, and at 2109 and 2164 on the watch path. So: the shutter fires,
+the capture takes longer than the ten-second watchdog, the machine settles back to
+`.camera`, the picture arrives with real bytes, matches nothing, and is dropped.
+
+The watch path handles exactly this, on purpose, with a comment saying "a capture finished
+after its sub-state already timed out", and it has a test named
+`testLateOnPictureInIdleStateSavesAndPushesTruthfulEvent`. The phone path has neither the
+handler nor the test.
+
+That third one is not a violation of any rule on my list, which is the most useful thing
+about it. I wrote fourteen rules about things that must never be true, and lost user data
+to a message arriving in a state that ignores it. The terminal rule is what would have
+caught it: when nothing more can happen, no capture is outstanding and unaccounted for.
+
+Three failures, found by reading, and two of them are the same story: one path learned a
+lesson and its sibling did not. The photo metadata is cleared in three places and the
+video metadata in none. The watch saves a late picture and the phone drops it. No amount
+of care prevents that, because the rule was never written anywhere a machine could read
+it.
+
+Same caveat on all three: traced statically, not reproduced on a device.
 
 ## What comes after
 
@@ -373,10 +419,14 @@ interleaving the 761 tests do not cover, in the interaction between a peer loss 
 in-flight capture, because that is where two independent sources meet a state with a
 hidden field.
 
-Reading found two there before the checker did, which is a smaller claim than I wanted to
-make and an honest one. Once you know the shape, a person can find instances of it. What a
-person cannot do is hold twelve more rules against every reachable state, and that is
-still the thing to prove.
+Reading found three, which is both more than I expected and a smaller claim than the one
+I set out to make. Once you know the shape, a person can find instances of it, and two
+people reading carefully for a day found a wedge, a lost photo and a misnamed clip.
+
+What a person cannot do is hold fourteen rules against every reachable state, every time
+the code changes, forever. The third failure is the honest evidence for that: it is a
+kind of bug my own rule list did not anticipate, and I only found it because someone
+walked the handlers state by state.
 
 So the prediction stands, narrowed. Once the slice runs, either the checker finds
 something reading did not, or it does not. If it does not, the honest conclusion is that a
