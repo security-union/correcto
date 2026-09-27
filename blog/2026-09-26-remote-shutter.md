@@ -263,7 +263,7 @@ more can happen, neither device is left mid-capture. That catches the stuck-fore
 shapes without claiming to prove progress, and it is the rule I would write first if I
 could only have one.
 
-### Three failures, found by reading
+### Three failures, found by reading, two reproduced on the simulator
 
 I traced rule one by hand while writing this, and I do not think it holds today.
 
@@ -371,7 +371,43 @@ video metadata in none. The watch saves a late picture and the phone drops it. N
 of care prevents that, because the rule was never written anywhere a machine could read
 it.
 
-Same caveat on all three: traced statically, not reproduced on a device.
+### They are reproductions now, not traces
+
+Static traces are not evidence, so I wrote the sequences as XCTest cases against the real
+coordinator, through the real inbox, and ran them on an iPhone 16 simulator on iOS 18.5.
+They live in `RemoteCamTests/RemoteCamSessionTests.swift` under
+`CorrectoReproductionTests`, and each one states the rule it checks as a sentence before
+driving the machine until the rule breaks.
+
+```
+Test Case testPeerGoodbyeDuringCaptureDismissesTheAlert       failed (0.066 seconds)
+  XCTAssertTrue failed - leaving the capture state must dismiss its alert;
+  landed in scanning with 1 still on screen
+
+Test Case testFailedSendDuringCaptureDismissesTheAlert        failed (0.084 seconds)
+  XCTAssertTrue failed - leaving the capture state must dismiss its alert;
+  landed in scanning
+
+Test Case testPictureArrivingAfterTheWatchdogIsStillSaved     failed (0.084 seconds)
+  XCTAssertEqual failed: ("0") is not equal to ("1") - a picture that arrives
+  after its watchdog must still reach the library
+
+Executed 3 tests, with 3 failures (0 unexpected) in 0.234 seconds
+```
+
+Writing them turned up a fourth path to the alert bug that reading had not: a send that
+fails while a capture is running pops to scanning through `sendOrGoToScanning`, which also
+never dismisses. Same rule, different route, which is what you would expect from an
+invariant that is enforced by remembering rather than by construction.
+
+The video wedge is not reproduced yet. It needs a multicam take to seed the field before a
+solo recording, which is more setup than the other two, and until that test exists it stays
+a static trace.
+
+These three tests are also the acceptance criteria for the model. When the photo slice
+lands, the checker has to find these same sequences from the rules alone. If it cannot
+rediscover bugs a person already found, it has no business being trusted on the ones
+nobody has.
 
 ## Is a full transformation possible
 
@@ -502,9 +538,9 @@ interleaving the 761 tests do not cover, in the interaction between a peer loss 
 in-flight capture, because that is where two independent sources meet a state with a
 hidden field.
 
-Reading found three, which is both more than I expected and a smaller claim than the one
-I set out to make. Once you know the shape, a person can find instances of it, and two
-people reading carefully for a day found a wedge, a lost photo and a misnamed clip.
+Reading found three and the simulator confirmed two of them, plus a fourth route to one
+that reading had missed. That is more than I expected and still a smaller claim than the
+one I set out to make: a person who knows the shape can find instances of it.
 
 What a person cannot do is hold fourteen rules against every reachable state, every time
 the code changes, forever. The third failure is the honest evidence for that: it is a
