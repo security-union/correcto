@@ -552,27 +552,56 @@ branch, stay in shadow mode until the model has been quiet for a release cycle, 
 the legacy switch until it is provably dead. The strangler seam exists so that abandoning
 this costs one commit.
 
-## What would falsify this
+## What the checker found
 
-I wrote the prediction down before doing the work: the checker would find a reachable
-interleaving the 761 tests do not cover, in the interaction between a peer loss and an
-in-flight capture, because that is where two independent sources meet a state with a
-hidden field.
+The prediction was that the checker would find a reachable interleaving the 761 tests do
+not cover. Reading got there first, three times, which was a smaller result than I wanted.
+So the real question became narrower and sharper: given only the rules, can the checker
+rediscover defects a person already found?
 
-Reading found three, the simulator confirmed all three, and writing the tests turned up a
-fourth route to one of them plus a phantom two-second delay nobody had noticed. That is
-more than I expected and still a smaller claim than the one I set out to make: a person
-who knows the shape can find instances of it.
+It can. The photo slice is modelled in `SessionModel/` in the Remote Shutter repo, as its
+own package so it explores without a simulator. `PhotoCamera` is a faithful transcription
+of what the coordinator does today, defects included. Two rules, no hints:
 
-What a person cannot do is hold fourteen rules against every reachable state, every time
-the code changes, forever. The third failure is the honest evidence for that: it is a
-kind of bug my own rule list did not anticipate, and I only found it because someone
-walked the handlers state by state.
+```
+worlds explored: 6, max depth: 2
+VIOLATION: an alert is up only while taking a picture
+1. press shutter        -> takingPic(generation: 1), alertUp: true
+2. peer says goodbye    -> scanning, alertUp: true
+```
 
-So the prediction stands, narrowed. Once the slice runs, either the checker finds
-something reading did not, or it does not. If it does not, the honest conclusion is that a
-well-tested actor with a single inbox and an exhaustive enum is already good enough, and
-that Correcto's value is concentrated in messier codebases. That would be worth knowing
-and I would publish it.
+```
+VIOLATION: when nothing more can happen, no capture is unaccounted for
+1. press shutter        -> takingPic, captureOutstanding: true
+2. fire watchdog#1      -> camera, captureOutstanding: true
+3. capture -> true      -> ignored; the photo is gone
+```
 
-Next note: the slice, the environment, and whatever the checker actually says.
+Both are the shortest traces that exist and both match the simulator reproductions step
+for step. Nobody told the checker which order to try. It had the rules and the
+environment.
+
+Two more results are worth as much. The generation guard the team wrote years ago survives
+the same search as a transition rule, which is the checker agreeing with a decision made
+by hand. And the repaired model explores thirty-four worlds to depth seven with every rule
+holding and the search finishing rather than stopping at a limit, which is the difference
+between a proof and a shrug.
+
+Four tests, three milliseconds. That number is the argument for running this on every
+commit rather than once.
+
+## What this does and does not show
+
+It does not show the checker beating a careful reader to a bug nobody knew about. That is
+still unproven, and it is the next thing to try, on the video slice where the third defect
+lives.
+
+What it shows is the part I actually care about more. Two sentences, written once, catch
+defects that took a day of reading to find and that 761 tests missed. The sentences keep
+catching them on every commit, in three milliseconds, without anyone remembering why they
+were written. That is the whole proposition, and it now has receipts instead of a
+microwave.
+
+The honest caveat stays. This is one slice of one machine, the environment is bounded by
+budgets I chose, and a budget set too small is a pass that means nothing. The report says
+whether it finished or stopped at a limit, and on this slice it finished.
