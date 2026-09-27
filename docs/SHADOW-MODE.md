@@ -62,60 +62,134 @@ the app actually holds, which for a real app means reading an enum and a handful
 properties and narrowing them. It is the adapter between your code and your model, and it
 is the piece nobody else can write for you.
 
-## Drift, and why the shadow resyncs
+## Resynchronising, and why it is the whole trick
 
-The first design of this is wrong in an obvious way. If the shadow keeps its own state and
-the model is wrong once, every subsequent comparison is wrong too. One defect becomes a
-thousand log lines and you learn nothing after the first.
-
-So after reporting a divergence, the shadow snaps its state to the observed one.
+The obvious design is wrong. If the shadow keeps its own state and the model is wrong
+once, it is then computing from a state the app was never in, so every comparison after
+that is wrong too. One defect becomes a thousand log lines and only the first told you
+anything.
 
 ```
-event 12:  model says .camera,   reality says .scanning   → report, resync to .scanning
-event 13:  model says .scanning, reality says .scanning   → agree
+pressStart    model: takingPic   reality: takingPic   agree
+peerGoodbye   model: takingPic   reality: scanning    DIVERGE
+startScan     model: ???         reality: scanning    DIVERGE   (an echo, not a new bug)
+frameRequest  model: ???         reality: scanning    DIVERGE   (same echo)
 ```
 
-Every divergence is then independent, and the count means something: it is the number of
-distinct places the model is wrong, not the number of events since the first mistake.
+So after every observation the shadow discards its own prediction and takes reality's
+state as its next starting point:
 
-## The API
+```
+pressStart    model: takingPic   reality: takingPic   agree
+peerGoodbye   model: takingPic   reality: scanning    DIVERGE  → state := scanning
+startScan     model: scanning    reality: scanning    agree
+frameRequest  model: scanning    reality: scanning    agree
+```
 
-`Runtime.apply(_:)` already does most of this. It steps the model, updates the state,
-checks invariants and returns the transition, without performing any effects. The shadow
-runtime is a thin layer over it that adds comparison and reconciliation.
+The divergence count is then the number of distinct places the model is wrong, not the
+number of events since its first mistake. The cost is that the shadow only ever checks one
+step ahead from a known-good starting point, and never a long chain of its own
+predictions. That is the right trade, because proving multi-step behaviour is the
+checker's job.
+
+## The implementation
+
+The whole runtime is about twenty-five lines, and the resynchronisation is the last
+statement of `observe`.
 
 ```swift
 public actor ShadowRuntime<M: Model> {
     public enum Divergence: Sendable {
-        /// The model predicted a different next state than the app reached.
-        case state(event: M.Event, predicted: M.State, observed: M.State)
-        /// A rule broke on the state the app actually reached. This is a real defect.
+        case state(event: M.Event, predicted: M.State, observed: M.State, effects: [M.Effect])
         case ruleBroken(name: String, observed: M.State, lastEvent: M.Event?)
-        /// A message the model does not own yet moved the app's state.
         case unmodelled(observed: M.State)
     }
 
-    public init(
-        initial: M.State,
-        rules: [Invariant<M.State>] = [],
-        report: @escaping @Sendable (Divergence) -> Void
-    )
+    private var state: M.State
+    private let rules: [Invariant<M.State>]
+    private let report: @Sendable (Divergence) -> Void
 
-    public private(set) var state: M.State
+    public init(seededWith initial: M.State,
+                rules: [Invariant<M.State>] = [],
+                report: @escaping @Sendable (Divergence) -> Void) {
+        self.state = initial
+        self.rules = rules
+        self.report = report
+    }
 
-    /// Call after the real code has handled the message.
-    /// `event` is nil when the model does not own that message yet.
-    public func observe(event: M.Event?, observed: M.State) async
+    /// Call once per message, after the real code has finished handling it.
+    /// `event` is nil for a message the model does not own yet.
+    public func observe(event: M.Event?, observed: M.State) {
+        if let event {
+            let step = M.step(state, event)                 // predict
+            if step.state != observed {
+                report(.state(event: event, predicted: step.state,
+                              observed: observed, effects: step.effects))
+            }
+        } else if observed != state {
+            report(.unmodelled(observed: observed))         // an unowned message moved us
+        }
+
+        for rule in rules where !rule.holds(observed) {     // judge the app, not the model
+            report(.ruleBroken(name: rule.name, observed: observed, lastEvent: event))
+        }
+
+        state = observed                                    // resynchronise, unconditionally
+    }
 }
 ```
 
-`observe` does four things in order. Step the model if there is an event. Compare the
-prediction to what was observed and report a mismatch. Check every rule against the
-observed state and report each break. Then set `state` to the observed one, always, which
-is the resync.
+The assignment is unconditional rather than guarded by a divergence check. When the
+prediction matched, `step.state` and `observed` are equal and the assignment is a no-op.
+When it did not, reality wins. There is no branch to get wrong.
 
-Rules are checked against the observed state rather than the predicted one on purpose. The
-question shadow mode answers about your app is about the app, not the model.
+Effects are carried in the divergence report rather than dropped silently, so a log of
+mismatches also tells you what the model would have done. Nothing performs them.
+
+### Where `observed` comes from
+
+The resynchronisation is only as good as the projection, which is the one piece the
+adopter writes:
+
+```swift
+extension SessionCoordinator {
+    func projectForShadow() -> SessionModel.State {
+        SessionModel.State(
+            phase: SessionModel.Phase(from: state),      // the 13-case enum, narrowed
+            linked: link.peer != nil,                    // MCPeerID reduced to a fact
+            hasPendingMetadata: pendingSyncMetadata != nil,
+            timeoutGeneration: timeoutGeneration
+        )
+    }
+}
+```
+
+This imposes a rule on the model that is worth stating plainly: **in shadow mode every
+field of the model's state must be derivable from the app's own state.** If you invent a
+field the app does not have, the projection cannot produce it and the shadow cannot
+resynchronise it. You then have two honest options. Carry that one field forward from the
+shadow's own state instead of taking it from reality, and accept that it drifts. Or add
+the field to the app, which is usually the right answer, because a model needing state the
+app does not keep is a sign the app is deciding on something it never wrote down.
+
+### Two things to get right
+
+**Read the projection with no suspension in between.** `observe` must see the state the
+app reached for *this* message. Swift actors are reentrant at every `await`, so if another
+message can interleave between the real handler returning and the projection being read,
+you will compare against a later state and report a divergence that is an artefact. Remote
+Shutter is safe here because its inbox pumps one message at a time and awaits each fully.
+Check that before trusting the first report.
+
+**Seed from reality, not from `initial`.** The shadow is usually attached to an app that is
+already running. Construct it with a projection rather than the model's initial state, or
+the first observation reports a divergence that means nothing.
+
+### Sampling
+
+A frame arriving twenty times a second does not need a report every time. Rate limit or
+sample the reporting, not the observation: keep resynchronising on every message so the
+state stays accurate, and throttle only what you send to telemetry.
 
 ## Telling the three failures apart
 
