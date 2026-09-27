@@ -122,15 +122,50 @@ two of those four test a stale generation, always at a skew of exactly one. The 
 people actually want is "a `StateTimeout` whose generation is not the current one is a
 no-op, in every state, at every skew", and that is a sentence, not a test suite.
 
+## How adoption actually works
+
+Before the slice, the mechanism, because "slice" is a vague word and I used it loosely.
+
+There is one model, `SessionModel`, and it grows. There are not four models. What changes
+over time is how much of the coordinator's behaviour routes through it. The seam is about
+eight lines at the top of the inbox:
+
+```swift
+func handle(_ msg: Message) async {
+    if let event = SessionModel.event(from: msg, in: modelState) {
+        let (next, effects) = SessionModel.step(modelState, event)
+        modelState = next
+        for effect in effects { await sessionEffects.perform(effect) }
+    } else {
+        await legacyHandle(msg)     // the existing 2000-line switch, untouched
+    }
+}
+```
+
+`event(from:in:)` returns nil for anything the model does not own yet, and that message
+falls through to the switch exactly as it does today. So each step of adoption is: teach
+the model a few more events, delete the matching cases from the switch, run the 761 tests,
+then run the checker. You are finished when `legacyHandle` is empty and the coordinator is
+only an interpreter.
+
+The states are shared, which is the part worth being clear about. `scanning` shows up in
+the capture flow and in the reconnect flow. Slices are not disjoint subsystems; they are
+how much of one state machine is written down so far.
+
 ## The first slice
 
-I would model the photo round trip, and nothing else, first.
+I would model the photo round trip together with losing the peer, and nothing else,
+first.
 
-It is the smallest complete loop in the app: the monitor taps the shutter, the camera
-captures, the still comes back, the monitor saves it. It spans both roles, so it exercises
-two machines and a channel rather than one machine in isolation. It contains a real hazard,
-the ten-second watchdog and its generation. And it is already partly tested, so the 761
-tests are the safety net while it moves.
+The photo loop is the smallest complete one in the app: the monitor taps the shutter, the
+camera captures, the still comes back, the monitor saves it. It spans both roles, so it
+exercises two machines and a channel rather than one machine in isolation.
+
+Peer loss comes with it rather than later, and that is a correction to how I first wrote
+this down. The hazard I most want to check is a disconnect racing an in-flight capture. The
+photo loop on its own can only prove the stale-timeout rule, which is worth having and is
+not the headline. Adding one event and one phase buys the race, so it is not a separate
+step.
 
 ```swift
 struct PhotoState: Hashable, Codable, Sendable {
@@ -192,6 +227,28 @@ In the order I would write them, which is also roughly the order I expect them t
 
 Budgets to start: one shutter press, one peer loss, one capture outcome per press. Bound
 them or the search does not end.
+
+## What comes after
+
+Each step is chosen so that something specific becomes checkable that was not checkable
+before. That is the only ordering principle worth having.
+
+**Two: video start and stop.** Adds the recording phases and a second generation,
+`stopGeneration`. What it buys: the second cleanup rule in `transition(to:)`, that only
+`cameraRecordingVideo` has a tick task armed, stops being an `if` someone has to route
+through and becomes a rule proved over every reachable state.
+
+**Three: the connection lifecycle.** Adds `link` with its `.none`, `.inviting` and
+`.linked` cases, the retry attempts and the delay. What it buys: the first cleanup rule,
+that a state with no awaited peer never has a reconnect task armed. Reconnect can now race
+a capture across the full state space rather than the slice's corner of it.
+
+**Four: multicam.** Up to four peers, `multicamCollecting`, `multicamCollectedPeers`,
+`multicamInviteAttempts`. This is last because the state space multiplies with peers, so it
+is where budgets have to be tightest and where the search is most likely to stop at a limit
+rather than finish. Doing it first would teach the wrong lesson about cost.
+
+You can stop after any of these and keep the value. That is the point of the seam.
 
 ## What this costs
 
