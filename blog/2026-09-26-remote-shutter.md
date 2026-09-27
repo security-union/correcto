@@ -263,7 +263,7 @@ more can happen, neither device is left mid-capture. That catches the stuck-fore
 shapes without claiming to prove progress, and it is the rule I would write first if I
 could only have one.
 
-### Three failures, found by reading, two reproduced on the simulator
+### Three failures, found by reading, all three reproduced on the simulator
 
 I traced rule one by hand while writing this, and I do not think it holds today.
 
@@ -380,29 +380,50 @@ They live in `RemoteCamTests/RemoteCamSessionTests.swift` under
 driving the machine until the rule breaks.
 
 ```
-Test Case testPeerGoodbyeDuringCaptureDismissesTheAlert       failed (0.066 seconds)
-  XCTAssertTrue failed - leaving the capture state must dismiss its alert;
+testPeerGoodbyeDuringCaptureDismissesTheAlert        failed
+  leaving the capture state must dismiss its alert;
   landed in scanning with 1 still on screen
 
-Test Case testFailedSendDuringCaptureDismissesTheAlert        failed (0.084 seconds)
-  XCTAssertTrue failed - leaving the capture state must dismiss its alert;
-  landed in scanning
+testFailedSendDuringCaptureDismissesTheAlert         failed
+  leaving the capture state must dismiss its alert; landed in scanning
 
-Test Case testPictureArrivingAfterTheWatchdogIsStillSaved     failed (0.084 seconds)
-  XCTAssertEqual failed: ("0") is not equal to ("1") - a picture that arrives
-  after its watchdog must still reach the library
+testPictureArrivingAfterTheWatchdogIsStillSaved      failed
+  ("0") is not equal to ("1") - a picture that arrives after its
+  watchdog must still reach the library
 
-Executed 3 tests, with 3 failures (0 unexpected) in 0.234 seconds
+testOrdinaryClipDoesNotInheritAPreviousMulticamName  failed
+  an ordinary clip must not be delayed by a previous multicam session's
+  camera index; it only reached the transport after a stagger
+  an ordinary clip must not inherit a previous multicam session's
+  identity; it went out as RS_session-_capture-_cam2.mov
+
+testCameraWaitsForThePeerEchoBeforeLeavingTransmitting  passed
+
+Executed 5 tests, with 5 failures (0 unexpected) in 2.507 seconds
 ```
+
+The fourth one is the video defect, and reproducing it needed one change to the project's
+own test double: `FakeMultipeerService.sendResource` recorded nothing, so it now keeps the
+name each transfer went out under. That name is the whole observable. A clip recorded in a
+brand new one-to-one session, after an unrelated multicam take, went out as
+`RS_session-_capture-_cam2.mov`.
+
+It also arrived late. The first attempt at this test failed on its own precondition
+because nothing reached the transport at all: the inherited metadata carries the old
+camera index, and the send path staggers by two seconds per index to keep four cameras
+from saturating the link. So an ordinary clip in a session with one camera is both
+misnamed and delayed by a take that finished long ago. The test now measures both.
+
+The fifth test passes, and it is there to document why the naming defect escalates. The
+camera's own transfer completing does not release `.cameraTransmittingVideo`; only the
+peer's echo does. Since the monitor drops any resource not named `video_`, an inherited
+name means no echo, and the camera stays in the one state where every capture command is
+refused.
 
 Writing them turned up a fourth path to the alert bug that reading had not: a send that
 fails while a capture is running pops to scanning through `sendOrGoToScanning`, which also
 never dismisses. Same rule, different route, which is what you would expect from an
 invariant that is enforced by remembering rather than by construction.
-
-The video wedge is not reproduced yet. It needs a multicam take to seed the field before a
-solo recording, which is more setup than the other two, and until that test exists it stays
-a static trace.
 
 These three tests are also the acceptance criteria for the model. When the photo slice
 lands, the checker has to find these same sequences from the rules alone. If it cannot
@@ -538,9 +559,10 @@ interleaving the 761 tests do not cover, in the interaction between a peer loss 
 in-flight capture, because that is where two independent sources meet a state with a
 hidden field.
 
-Reading found three and the simulator confirmed two of them, plus a fourth route to one
-that reading had missed. That is more than I expected and still a smaller claim than the
-one I set out to make: a person who knows the shape can find instances of it.
+Reading found three, the simulator confirmed all three, and writing the tests turned up a
+fourth route to one of them plus a phantom two-second delay nobody had noticed. That is
+more than I expected and still a smaller claim than the one I set out to make: a person
+who knows the shape can find instances of it.
 
 What a person cannot do is hold fourteen rules against every reachable state, every time
 the code changes, forever. The third failure is the honest evidence for that: it is a
