@@ -704,6 +704,7 @@ declare for a hardware call is an outcome that didn't get checked.
 - `docs/DESIGN.md`: the definitions in full, the environment pieces as formal objects,
   how the checker works, how the runtime relates to it, and the method.
 - `docs/ADOPTION.md`: how to bring this into an app that already exists, without a rewrite.
+- `docs/SHADOW-MODE.md`: running the model beside production code so being wrong is free.
 - `examples/microwave`: the textbook oven, the model in Rust and the tutorial page in React.
 - `examples/coffee-machine`, `examples/handshake`: one machine, then two. Each is its own
   package on top of the framework; the framework does not depend on them.

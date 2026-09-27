@@ -11,6 +11,10 @@ of the way there. What is missing:
 - Predicted-versus-actual hardware checks (device ID before and after a toggle,
   waiting for a first frame) are hand-written per call.
 
+Production code cannot be converted in one shot, so step 3 below is not the first thing
+you do. Run the model in shadow mode first and let real usage tell you where it is wrong
+before anything depends on it. See `docs/SHADOW-MODE.md`.
+
 ## Strangler plan
 
 1. **Add the package.** In Xcode, File → Add Package Dependencies → Add Local,
