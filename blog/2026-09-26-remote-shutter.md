@@ -373,6 +373,82 @@ it.
 
 Same caveat on all three: traced statically, not reproduced on a device.
 
+## Is a full transformation possible
+
+Yes, and the reason is boring: the expensive part is already done. Most adoptions die
+because the app has no single place where events are serialised, so there is nowhere to
+put a `step`. This app has `tell` and one inbox. The rest is work rather than risk.
+
+Four obstacles are real and worth naming before anyone starts.
+
+**`MCPeerID` is not plain data.** The model's state has to be `Hashable & Codable &
+Sendable`, and a peer identity is a class with reference semantics. So the model gets a
+value stand-in and the handler keeps the table:
+
+```swift
+struct PeerRef: Hashable, Codable, Sendable { let id: String }
+
+actor SessionEffects {
+    private var peers: [PeerRef: MCPeerID] = [:]     // the model never sees the right side
+    private var alertHandle: AlertHandle?
+    private var ctrl: CameraControlling?
+}
+```
+
+That trick generalises to everything with an identity here: the rig, the lobby, the alert
+handle, the two `Task` values. The model carries the fact that an alert is up. The handler
+carries the alert.
+
+**Effects are performed inline.** This is the mechanical bulk. Every handler in the slice
+stops calling and starts returning.
+
+**State is split across the enum and twenty-two properties.** A slice takes the enum cases
+it needs plus the few properties those cases decide on, and narrows them: the sync
+metadata becomes a boolean, the peer becomes a `PeerRef`.
+
+**There are three machines, not one.** `SessionCoordinator`, `MulticamController` with its
+own five-case state, and a per-camera `CameraLink` with its own status. The first slice
+touches only the first.
+
+### Phase zero: shadow mode
+
+I would not flip any behaviour first. I would run the model beside the legacy code and
+compare.
+
+```swift
+func handle(_ msg: Message) async {
+    let before = modelState
+    await legacyHandle(msg)                              // unchanged, still in charge
+    if let event = SessionModel.event(from: msg, in: before) {
+        let step = SessionModel.step(before, event)
+        modelState = step.state
+        if step.state.phase != currentPhase() {          // the model and reality disagree
+            SessionDebug.modelDivergence(event, step.state, currentPhase())
+        }
+    }
+}
+```
+
+Nothing acts on the model. The effects are computed and thrown away. What you get is the
+761 tests and every real session on every device telling you where the model is wrong,
+before you have bet anything on it. For a shipped App Store app depending on a 0.1.0
+framework, this is the difference between an experiment and a gamble.
+
+### Phase one: the slice that contains the bugs we already found
+
+This is the part I would insist on. The photo slice is the right first slice anyway, and
+it happens to contain two of the three defects above: the orphaned alert and the photo
+lost to a late arrival. That makes it ground truth.
+
+So the first success criterion is not "the checker found something". It is: **the checker
+independently rediscovers both known bugs, from the rules alone, without being told.** If
+it does, the tool has been regression-tested against defects a human found the hard way,
+and its findings on unknown ground can be trusted. If it does not, something is wrong with
+the rules, the environment or the tool, and the honest move is to stop and find out which.
+
+Validating a verification tool against bugs you already have is the only cheap way to know
+it works. I would not skip it to save a week.
+
 ## What comes after
 
 Each step is chosen so that something specific becomes checkable that was not checkable
@@ -411,6 +487,13 @@ and let the existing tests fail loudly if the two disagree.
 The risk I take most seriously is a budget set too small. A check that passes because it
 only explored four states is worse than no check, because it reads like a proof. The report
 says whether it finished or stopped at a limit, and that line is the one to read first.
+
+The other risk is the dependency. Correcto is 0.1.0, it is not published to any registry,
+and I have said out loud that the API will move. Putting it in the path of a shipped App
+Store app is a real bet, and the mitigations are ordinary: pin to a commit rather than a
+branch, stay in shadow mode until the model has been quiet for a release cycle, and keep
+the legacy switch until it is provably dead. The strangler seam exists so that abandoning
+this costs one commit.
 
 ## What would falsify this
 
