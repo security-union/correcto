@@ -210,23 +210,89 @@ which is where `reconnectRetryTask` and the real metadata already live.
 Four sources of events, which is where the interleavings come from: the person, the peer,
 the camera, and the watchdog.
 
-## The first rules
+## The rules
 
-In the order I would write them, which is also roughly the order I expect them to pay off:
+The question I get asked most is what the rules actually look like, so here is the whole
+taxonomy I would write for this app, not just the first slice. They fall into four
+families, and the families matter more than the individual sentences.
 
-1. A `stateTimeout` whose generation is not the current one changes nothing. A transition
-   rule, and the one with the most states to cover.
-2. Whenever the phase is not `cameraTakingPic`, `hasPendingMetadata` is false. The
-   three-cleanup-sites invariant, stated once.
-3. Every transient phase has exactly one armed timeout, carrying its own generation. This
-   is the same rule the microwave page demonstrates as "cooking means the cook timer is
-   armed", which is a slightly embarrassing coincidence and a genuinely reassuring one.
-4. A `peerLost` from any phase lands in `scanning` or a reconnecting phase, never in a
-   transient capture phase.
-5. Quiescent: when nothing more can happen, neither device is left mid-capture.
+### Pairing rules: something is held and must be released
 
-Budgets to start: one shutter press, one peer loss, one capture outcome per press. Bound
-them or the search does not end.
+This is the family the microwave's "magnetron off when the door is open" belongs to, and
+it is where Remote Shutter has the most unwritten invariants. Each of these is enforced
+today by a cleanup call in one or two places.
+
+1. The camera alert is visible only while the camera is taking a picture.
+2. Exactly one timeout is armed for the current transient phase, carrying its generation.
+3. A reconnect task is armed only while a peer is awaited.
+4. A camera tick task is armed only while recording video.
+5. `pendingSyncMetadata` is present only while taking a picture.
+6. Frames flow only while a peer is linked.
+
+### Staleness rules: a late message about a finished operation does nothing
+
+These are transition rules rather than state rules, because they are about a step taken
+rather than a state reached.
+
+7. A `StateTimeout` whose generation is not the current one changes nothing.
+8. A frame ack watchdog for an old generation changes nothing. `FrameSender` already
+   implements this and `FrameSenderTests` covers it for one skew.
+9. A capture response for a capture that already completed changes nothing.
+
+### Agreement rules: the two devices do not disagree
+
+These are the ones worth the whole exercise, because no unit test can express them. They
+are about a world containing two machines and a channel, not about one object.
+
+10. The monitor never shows recording while the camera is idle, once the channel has
+    drained.
+11. Both devices never believe they are the camera.
+12. If the monitor is mid-capture, either the camera is mid-capture or a response is still
+    in flight.
+
+### Multicam rules: for later, and the reason budgets matter
+
+13. Collected peers are always a subset of connected peers.
+14. Collecting is true only while a multicam capture is outstanding.
+
+### What Correcto cannot prove here
+
+"The picture eventually arrives" is liveness, and Correcto is safety only. It will not
+tell you the app makes progress. The useful substitute is the terminal rule: when nothing
+more can happen, neither device is left mid-capture. That catches the stuck-forever
+shapes without claiming to prove progress, and it is the rule I would write first if I
+could only have one.
+
+### Rule one is already violated
+
+I traced rule one by hand while writing this, and I do not think it holds today.
+
+`showCameraAlert` is called at lines 1037 and 1063, immediately before entering
+`cameraTakingPic`. `dismissCameraAlert` is called from exactly three places, lines 1448,
+1469 and 1496, and all three are inside `inCameraTakingPic`. So the alert is torn down
+only by messages handled while in that state.
+
+Now take the other way out. A peer says goodbye. The message falls through
+`inCameraTakingPic`'s `default` to `handleControl`, then to `handleRoot`, which at line
+1847 sets `link = .none` and calls `popToScanning()`. That function clears
+`pendingSyncMetadata`, sets `cameraDriver`, and transitions to `.scanning`. It never
+dismisses the alert, and neither does `transition(to:)` or `didEnter(.scanning)`.
+
+The alert is a real `UIAlertController` presented on the window, and `alertHandle` is the
+only reference to it. Worse, `alertHandle` is not cleared either, so a later capture
+overwrites it and the first alert becomes unreachable. Line 1952 is the same shape from
+the other direction: a frame send failure pops to scanning and then shows an error alert,
+which would stack on the one already up.
+
+Two honest caveats. I traced this statically and have not reproduced it on a device, so
+something in the view layer may be tearing the alert down incidentally. And a disconnect
+often coincides with UI changes that could hide it. But the state machine does not enforce
+the rule, there is a `FakeAlertPresenter` in the test support with no test asserting on
+this, and "something else probably cleans it up" is exactly the reasoning a checker
+replaces.
+
+That is one rule, found by reading, in the family I expected. The point of writing the
+other thirteen down is not to find them by reading.
 
 ## What comes after
 
@@ -269,14 +335,20 @@ says whether it finished or stopped at a limit, and that line is the one to read
 
 ## What would falsify this
 
-I am writing the prediction down before doing the work, because otherwise the case study is
-just a retelling.
+I wrote the prediction down before doing the work: the checker would find a reachable
+interleaving the 761 tests do not cover, in the interaction between a peer loss and an
+in-flight capture, because that is where two independent sources meet a state with a
+hidden field.
 
-I expect the checker to find at least one reachable interleaving that the 761 tests do not
-cover, and I expect it to be in the interaction between a peer loss and an in-flight
-capture, because that is where two independent sources meet a state with a hidden field. If
-it finds nothing, the honest conclusion is that a well-tested actor with a single inbox and
-an exhaustive enum is already good enough, and that Correcto's value is concentrated in
-codebases messier than this one. That would be worth knowing and I would publish it.
+Reading found one there before the checker did, which is a smaller claim than I wanted to
+make and an honest one. A person can find the first bug of a known shape once they know
+the shape to look for. What a person cannot do is the other thirteen rules across every
+reachable state, and that is still the thing to prove.
+
+So the prediction stands, narrowed. Once the slice runs, either the checker finds
+something reading did not, or it does not. If it does not, the honest conclusion is that a
+well-tested actor with a single inbox and an exhaustive enum is already good enough, and
+that Correcto's value is concentrated in messier codebases. That would be worth knowing
+and I would publish it.
 
 Next note: the slice, the environment, and whatever the checker actually says.
