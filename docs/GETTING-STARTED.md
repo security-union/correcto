@@ -1,5 +1,9 @@
 # Getting started
 
+*Worked in Swift with the coffee machine. The shapes are identical in TypeScript
+and Rust; `examples/microwave/react` is the same ten steps in TypeScript, with a live
+page instead of a terminal.*
+
 From an empty file to a checked model with a screen on it. The coffee machine in
 `examples/coffee-machine/swift` is the finished version of every step below, so when a step
 says "look at", that's where.

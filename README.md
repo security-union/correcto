@@ -699,12 +699,20 @@ declare for a hardware call is an outcome that didn't get checked.
 
 ## Read next
 
-- `docs/GETTING-STARTED.md`: your own model, step by step.
-- `docs/RUST-CORE.md`: one model in Rust, driven from Swift, Python and the browser.
-- `docs/DESIGN.md`: the definitions in full, the environment pieces as formal objects,
-  how the checker works, how the runtime relates to it, and the method.
-- `docs/ADOPTION.md`: how to bring this into an app that already exists, without a rewrite.
-- `docs/SHADOW-MODE.md`: running the model beside production code so being wrong is free.
+There is more written down here than anyone should read in order, so pick by what you
+came for.
+
+| You want | Read | Time |
+|---|---|---|
+| To see it work | `make microwave-react`, press **Find the bug** | 5 min |
+| To know if it is real | `blog/2026-09-26-remote-shutter.md`: three defects in a shipped iOS app, reproduced, then rediscovered by the checker | 15 min |
+| To write your own model | `docs/GETTING-STARTED.md`, ten steps from an empty file to a checked model on screen (Swift, and the shapes are the same in every language) | 30 min |
+| To adopt it in an app that exists | `docs/SHADOW-MODE.md` first, then `docs/ADOPTION.md`. Being wrong has to be free before anything depends on the model | 20 min |
+| To understand why it works | `docs/DESIGN.md`: the definitions in full, the environment as formal objects, how the checker and the runtime relate | an evening |
+| To ship one model to four languages | `docs/RUST-CORE.md` | 20 min |
+
+If you read only one thing after this file, read the case study. It is the only document
+here with a failing test in it.
 - `examples/microwave`: the textbook oven, the model in Rust and the tutorial page in React.
 - `examples/coffee-machine`, `examples/handshake`: one machine, then two. Each is its own
   package on top of the framework; the framework does not depend on them.
