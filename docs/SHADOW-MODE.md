@@ -100,7 +100,7 @@ statement of `observe`.
 ```swift
 public actor ShadowRuntime<M: Model> {
     public enum Divergence: Sendable {
-        case state(event: M.Event, predicted: M.State, observed: M.State, effects: [M.Effect])
+        case state(events: [M.Event], predicted: M.State, observed: M.State, effects: [M.Effect])
         case ruleBroken(name: String, observed: M.State, lastEvent: M.Event?)
         case unmodelled(observed: M.State)
     }
@@ -118,23 +118,32 @@ public actor ShadowRuntime<M: Model> {
     }
 
     /// Call once per message, after the real code has finished handling it.
-    /// `event` is nil for a message the model does not own yet.
-    public func observe(event: M.Event?, observed: M.State) {
-        if let event {
-            let step = M.step(state, event)                 // predict
-            if step.state != observed {
-                report(.state(event: event, predicted: step.state,
-                              observed: observed, effects: step.effects))
+    /// Usually one event, sometimes several; empty for a message the model does
+    /// not own yet.
+    public func observe(events: [M.Event], observed: M.State) {
+        if events.isEmpty {
+            if observed != state {
+                report(.unmodelled(observed: observed))     // an unowned message moved us
             }
-        } else if observed != state {
-            report(.unmodelled(observed: observed))         // an unowned message moved us
+        } else {
+            var predicted = state
+            var effects: [M.Effect] = []
+            for event in events {                           // predict, in order
+                let step = M.step(predicted, event)
+                predicted = step.state
+                effects += step.effects
+            }
+            if predicted != observed {
+                report(.state(events: events, predicted: predicted,
+                              observed: observed, effects: effects))
+            }
         }
 
-        for rule in rules where !rule.holds(observed) {     // judge the app, not the model
-            report(.ruleBroken(name: rule.name, observed: observed, lastEvent: event))
+        for rule in rules where !rule.holds(observed) {      // judge the app, not the model
+            report(.ruleBroken(name: rule.name, observed: observed, lastEvent: events.last))
         }
 
-        state = observed                                    // resynchronise, unconditionally
+        state = observed                                     // resynchronise, unconditionally
     }
 }
 ```
@@ -172,6 +181,36 @@ shadow's own state instead of taking it from reality, and accept that it drifts.
 the field to the app, which is usually the right answer, because a model needing state the
 app does not keep is a sign the app is deciding on something it never wrote down.
 
+### Some events are not messages
+
+A handler that sends a reply, finds the link dead and tears the session down has taken two
+steps, and only the first one arrived as a message. The second is a decision the app made
+inline. If your model has a name for it, and it usually does, the shadow has to be told, or
+it predicts from the first event alone and reports a disagreement that is really nobody
+telling it.
+
+The cheap way is a buffer the handler appends to while it runs, drained when the message is
+done:
+
+```swift
+if shadow != nil { inlineModelEvents.append(.sendFailed) }
+await popToScanning()
+```
+
+```swift
+let events = (messageEvent.map { [$0] } ?? []) + inlineModelEvents
+await shadow.observe(events: events, observed: projectState())
+```
+
+Resist the temptation to put the decision through the inbox instead. In Remote Shutter the
+teardown happens synchronously and its caller reads the return value in the same breath, so
+queuing it would change behaviour in a failure path of a shipped app. Recording it costs an
+array append.
+
+The buffer is also the shape the live routing needs later, for the same reason: when the
+slice graduates, these are the events `step` is given, in this order. So it is not
+scaffolding.
+
 ### Two things to get right
 
 **Read the projection with no suspension in between.** `observe` must see the state the
@@ -205,6 +244,37 @@ kind, which is a useful smell.
 **The app is wrong.** The interesting one, and the reason for the second signal: a
 `ruleBroken` report is about observed reality, so the model cannot be blamed for it. When
 you see `state` divergences you debug your model. When you see `ruleBroken` you file a bug.
+
+## A runtime rule has to be instantaneous
+
+The rules the checker proves and the rules the shadow checks are not the same list, and
+mixing them up produces noise in production.
+
+A shadow evaluates one state at one instant. A checker can also ask about a world where
+nothing more can happen, which is what a quiescent rule needs. "When nothing more can
+happen, no capture is unaccounted for" is the rule that catches lost work, and it cannot
+run in a live app at all, because a live app never reaches quiescence. It stays with the
+checker.
+
+The failure mode is subtler than leaving it out. Writing the instantaneous approximation of
+a quiescent rule gives you a sentence that is nearly right, and nearly right reports on
+legitimate states. Remote Shutter's shadow carried "a capture is outstanding only while
+taking a picture or just after", which is false: a capture outlives its phase whenever the
+hardware is slower than the session. A rule like that fires on ordinary usage, and the first
+thing anyone does about a shadow that cries wolf is switch it off.
+
+So keep the runtime list to sentences that are true of a single state, and put the rest in
+the checker, where the explorer knows when a world has stopped.
+
+## Make the reports readable
+
+A divergence report is read by a person holding a log, so it has to say what differs.
+
+"predicted scanning, app reached scanning" was a real report from Remote Shutter's first
+find. It names the field that happened to be interesting most of the time, the phase, and
+says nothing about the four other fields, one of which was the actual disagreement and
+turned out to be a defect. Print every field that differs. The habit costs ten lines of
+`describe` and is the difference between a shadow people read and a shadow people mute.
 
 ## When to flip
 
