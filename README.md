@@ -6,8 +6,8 @@
 
 **Write your app's logic as one pure function, say what must never happen, and let a
 checker try every order events can arrive in.** When a rule breaks you get the shortest
-sequence that breaks it, replayable. When nothing breaks you get a proof, not a passing
-test.
+sequence that breaks it, replayable. When nothing breaks you get a proof that holds for
+every order, where a passing test covers one.
 
 ```ts
 // 1. The model: one pure function. Effects are data, nobody performs them here.
@@ -42,8 +42,8 @@ core. The examples below are TypeScript because that is what the tutorial page r
 [Swift](#swift) and [Rust, Python and the browser](#rust-python-and-the-browser) have
 their own sections with the same model in them.
 
-> **Status: pre-1.0, not yet published to a registry.** Today you depend on it by path or
-> by git URL, and the API will move. See [Installing](#installing).
+> **Status: pre-1.0.** The Rust core is on crates.io as `correcto-core`. Swift installs by
+> git URL and TypeScript is not on npm yet. The API will move. See [Installing](#installing).
 
 ## Motivation
 
@@ -69,9 +69,8 @@ state, instead of sampling them.
 The example I give people is basic kinematics. You know `v = d/t`. Do you write a test for
 every distance and every time? Does the equation hold at `t = 10`, at `100`, at `10¹⁰`? You
 don't check, because the equation holds for every `d` and `t` in its domain.[^domain] Notice
-what experiments were for: not proving the equation, but finding the edge of its domain, the
-scales where you need a different model. Sweeps map the domain. The model proves what holds
-inside it.
+what the experiments were for. They found the edge of its domain, the scales where you need
+a different model. Sweeps map the domain and the model proves what holds inside it.
 
 Software deserves the same split. Sweep to find interesting scenarios, to measure
 quantities, and to check the seam where the model meets real hardware. Write a rule for
@@ -91,14 +90,15 @@ model, not a sample of it.
 
 You're building the app for your robot vacuum. Or the checkout flow. Or the screen
 that drives an infusion pump. It starts on a whiteboard or in a doc: "It's idle. Press
-start, it cleans. Lid opens, it stops. Battery low, it goes home." Clean. Everyone nods.
+start, it cleans. Lid opens, it stops. Battery low, it goes home." It looks clean and
+everyone nods.
 
 Then you translate it into code. The states become an enum. Then you add a flag,
 because one transition needed "but only if we already docked once". Then a timer.
 Then a second flag, because the first one wasn't enough. Six months in, the doc says
 one thing, the code says another, and the truth lives in the head of whoever fixed
-the last bug. That's drift. It's not a character flaw. It's what happens when the
-spec and the code are two artifacts, because two artifacts always drift.
+the last bug. That's drift, and nobody did anything wrong to get there. The spec and the
+code are two artifacts, and two artifacts always drift.
 
 ## Interleavings
 
@@ -115,8 +115,8 @@ timer:   timerDone          (only exists once a cook has started)
 
 The machine handles one event at a time, so what it actually sees is one merged
 sequence. Merging streams while keeping each stream's own order is called
-interleaving them, like riffling two halves of a deck. An **interleaving is one such
-merged sequence of events**. Nothing more. The states aren't part of it; they fall
+interleaving them, like riffling two halves of a deck. An interleaving is one such
+merged sequence of events and nothing more. The states aren't part of it, they fall
 out of it, because `step` is deterministic and the start state plus the event order
 fixes every state along the way.
 
@@ -141,24 +141,21 @@ and you can't reproduce it because you don't know which order they hit.
 You can vibe code a whole app in an afternoon now. That's real and I'm not going to
 pretend otherwise. But the model writes code the way you do: one interleaving at a
 time, the ones it thought of. It will happily generate the flag, the second flag and
-the timer, and it will drift exactly the same way. Faster.
+the timer, and it will drift exactly the same way, only faster.
 
-The fix isn't less AI. It's giving AI a foundation it can't drift from. If the states,
+So I propose giving AI a foundation it can't drift from. If the states,
 the events and the transitions are written down as math, and a checker tries every
 interleaving and hands back the shortest path to any broken rule, then the AI is
 writing against something that pushes back. Let it generate all the complexity it
 wants. Anything that breaks a rule gets caught in milliseconds, with a trace that
 says exactly how. That's how you get apps that are complex and powerful and also
-correct and verifiable. Not by asking the model to be careful. By giving it something
-that checks.
-
-That's the whole thesis. Here's what it buys you.
+correct and verifiable.
 
 ## What you get
 
 - **A bug you can't reproduce becomes a two-line trace.** The checker explored every
-  interleaving and this is the shortest one that breaks your rule. Press start. Open
-  the door. Done.
+  interleaving and this is the shortest one that breaks your rule. Press start, open
+  the door, there you go.
 - **Rules instead of tests.** You write what must never be true. The checker finds
   the sequence. You stop guessing which order to test.
 - **The code you check is the code you ship.** One function, run by a small runtime
@@ -301,8 +298,8 @@ all invariants hold
 ```
 
 Thirty-eight worlds now, because cooks can pause and resume, and every one of them is
-fine. Notice what I never did: I never wrote a test called "door opens while cooking". I
-wrote what must never be true and the checker found the order.
+fine. I never wrote a test called "door opens while cooking". I wrote what must never be
+true and the checker found the order.
 
 ### The bug you can't see
 
@@ -332,7 +329,7 @@ VIOLATION: cooking means the cook timer is armed
      [oven] pressStop → idle, door closed, magnetron off
 ```
 
-That is the shape almost every UI bug takes: something outlives the thing it belonged to.
+Almost every UI bug has that shape, something outlives the thing it belonged to.
 A stale timer, a response that arrives after the user moved on, an optimistic update whose
 rollback never comes. Write the rule once and the whole family is covered.
 
@@ -405,18 +402,19 @@ model import into your app bundle.
 
 ## Installing
 
-Pre-1.0 and not on a registry yet, so the honest instructions differ by language.
+Pre-1.0, and each language is at a different point, so the instructions differ.
+
+**Rust** is on crates.io. The crate is `correcto-core`, and every release is tagged
+`correcto-core-v<version>` in this repository:
+
+```toml
+correcto-core = "0.1"
+```
 
 **Swift** works today, because the package manifest is at the repository root:
 
 ```swift
 .package(url: "https://github.com/security-union/correcto.git", branch: "main")
-```
-
-**Rust** works today as a git dependency; the crates are workspace members:
-
-```toml
-correcto-core = { git = "https://github.com/security-union/correcto.git" }
 ```
 
 **TypeScript** is not on npm yet, and npm cannot install a package from a subdirectory of
@@ -429,8 +427,8 @@ cd /path/to/your-app
 npm install /path/to/correcto/typescript zustand
 ```
 
-When `correcto` is published this becomes `npm install correcto zustand`. Until then,
-treat the API as moving and pin to a commit.
+When `correcto` is published to npm this becomes `npm install correcto zustand`. Until
+then, treat the API as moving and pin to a commit.
 
 ## What's in the box
 
@@ -486,7 +484,7 @@ path through it. Three kinds of rule:
 
 The checker computes $\mathit{Reach}(c_0)$ breadth-first and checks rules on the way.
 Breadth-first means the first violation it finds has the shortest witness there is.
-It isn't clever. It's exhaustive.
+There is nothing clever in it, it just visits everything.
 
 ### Math to code
 
@@ -642,6 +640,26 @@ with Xcode's toolchain, not Nix: nixpkgs' Swift cannot target Apple platforms.
 
 ## Rust, Python and the browser
 
+The Rust crate is `correcto-core`: the `Model` trait, the `Runtime`, and the `Explorer`
+with its `Channel`, `Timers` and `Oracle`. It depends on serde and nothing else. The
+microwave from above lives in [`examples/microwave/rust`](examples/microwave/rust/src/lib.rs),
+and its first rule reads like the TypeScript one:
+
+```rust
+WorldInvariant::always("the magnetron is never on with the door open", |world: &World<M, MicrowaveEnv>| {
+    world.machines.values().all(|oven| !(oven.magnetron && oven.door == Door::Open))
+}),
+```
+
+The check is the explorer, the rules, and a starting world:
+
+```rust
+Explorer::new(environment::<M>())
+    .with_invariants(invariants::<M>())
+    .with_transition_invariants(transition_invariants::<M>())
+    .explore(world::<M>(MicrowaveEnv::default()))
+```
+
 The same coffee machine exists once in Rust, in `examples/coffee-machine/rust`, and
 Correcto's generic surface drives it by name from Swift and Python. The framework never
 mentions coffee: `rust/correcto-ffi` exposes a `Machine` over JSON for any registered
@@ -713,6 +731,9 @@ came for.
 
 If you read only one thing after this file, read the case study. It is the only document
 here with a failing test in it.
+
+Also in the repository:
+
 - `examples/microwave`: the textbook oven, the model in Rust and the tutorial page in React.
 - `examples/coffee-machine`, `examples/handshake`: one machine, then two. Each is its own
   package on top of the framework; the framework does not depend on them.
