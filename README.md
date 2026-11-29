@@ -452,37 +452,45 @@ For the CS readers. Skip it if you want; the code above is the same thing.
 
 A machine is a Mealy machine:
 
-$$M = \langle S, s_0, E, F, \delta \rangle \qquad \delta : S \times E \to S \times F^*$$
+```
+M = ⟨S, s₀, E, F, δ⟩        δ : S × E → S × F*
+```
 
 States, an initial state, events in, effects out, one function. The function doesn't
 do anything. It returns a list of effects and someone else does them.
 
-A system is $n$ machines plus an environment:
+A system is n machines plus an environment:
 
-$$\mathcal{E} = \langle \Gamma, \gamma_0, \mathit{absorb}, \mathit{enabled} \rangle
-\qquad \mathit{absorb} : \Gamma \times \mathit{Id} \times F^* \to \Gamma
-\qquad \mathit{enabled} : \Gamma \times S^n \to \mathcal{P}(\mathit{Choice})$$
+```
+Env = ⟨Γ, γ₀, absorb, enabled⟩
+
+absorb  : Γ × Id × F* → Γ
+enabled : Γ × Sⁿ → P(Choice)
+```
 
 The environment takes the effects machines emit and decides what can happen next. A
-choice is "deliver event $e$ to machine $i$", or "change the environment and tell
+choice is "deliver event e to machine i", or "change the environment and tell
 nobody", like dropping a packet. The environment is the adversary. It gets to pick.
 
-A configuration is everyone's state plus the environment, $c = \langle \vec{s}, \gamma \rangle$.
-That's the "world" above. One step picks an enabled choice, runs one machine, and
-puts its effects back:
+A configuration is everyone's state plus the environment, `c = ⟨s, γ⟩`, where `s` is
+the list of machine states. That's the "world" above. One step picks an enabled choice,
+runs one machine, and puts its effects back:
 
-$$c \longrightarrow c' \iff \exists\, \mathit{ch} \in \mathit{enabled}(\gamma, \vec{s}):\;
-(s_i', \vec{f}) = \delta(s_i, e_{\mathit{ch}}),\;
-\gamma' = \mathit{absorb}(\gamma_{\mathit{ch}}, i, \vec{f})$$
+```
+c → c′   when there is a choice ch in enabled(γ, s) with
 
-$\mathit{Reach}(c_0)$ is every configuration you can get to. An interleaving is one
-path through it. Three kinds of rule:
+    (sᵢ′, f) = δ(sᵢ, e)          run machine i on the event ch delivers
+    γ′       = absorb(γ, i, f)   put its effects back into the environment
+```
 
-- $\square\varphi$: $\varphi(c)$ holds for all $c \in \mathit{Reach}(c_0)$. A state invariant. "Magnetron off or door closed."
-- $\psi(s, e, s', \vec{f})$ holds for every step taken. A transition invariant. "A stale timer is a no-op."
-- $\varphi(c)$ holds whenever $\mathit{enabled}(c) = \emptyset$. A terminal invariant. "When nothing more can happen, we aren't cooking."
+`Reach(c₀)` is every configuration you can get to. An interleaving is one path through
+it. Three kinds of rule:
 
-The checker computes $\mathit{Reach}(c_0)$ breadth-first and checks rules on the way.
+- `□φ`: `φ(c)` holds for all `c` in `Reach(c₀)`. A state invariant. "Magnetron off or door closed."
+- `ψ(s, e, s′, f)` holds for every step taken. A transition invariant. "A stale timer is a no-op."
+- `φ(c)` holds whenever `enabled(c)` is empty. A terminal invariant. "When nothing more can happen, we aren't cooking."
+
+The checker computes `Reach(c₀)` breadth-first and checks rules on the way.
 Breadth-first means the first violation it finds has the shortest witness there is.
 There is nothing clever in it, it just visits everything.
 
@@ -490,16 +498,16 @@ There is nothing clever in it, it just visits everything.
 
 | Math | TypeScript | Swift |
 |---|---|---|
-| $S$, $E$, $F$ | `State`, `Event`, `Effect` (plain data: comparable, serializable) | `Model.State`, `Model.Event`, `Model.Effect` (`Hashable`, `Codable`, `Sendable`) |
-| $\delta$ | `step(state, event) => [state, effects]` | `Model.step(_:_:) -> Step<State, Effect>` |
-| $c = \langle \vec{s}, \gamma \rangle$ | `World<S>` | `World<M, Env>` |
-| $\Gamma$ | `Environment` with actions, budgets, `classify` | your `Env` struct, built from `Channel`, `Timers`, `Oracle`, budgets |
-| $\square\varphi$ | `always(name, predicate)` | `WorldInvariant(_, when: .always)` |
-| terminal $\varphi$ | `quiescent(name, predicate)` | `WorldInvariant(_, when: .quiescent)` |
-| $\psi$ | `transition(name, predicate)` | `TransitionInvariant` |
-| $\mathit{Reach}(c_0)$ | `explore(model, config)` | `Explorer.explore(from:)` |
+| `S`, `E`, `F` | `State`, `Event`, `Effect` (plain data: comparable, serializable) | `Model.State`, `Model.Event`, `Model.Effect` (`Hashable`, `Codable`, `Sendable`) |
+| `δ` | `step(state, event) => [state, effects]` | `Model.step(_:_:) -> Step<State, Effect>` |
+| `c = ⟨s, γ⟩` | `World<S>` | `World<M, Env>` |
+| `Γ` | `Environment` with actions, budgets, `classify` | your `Env` struct, built from `Channel`, `Timers`, `Oracle`, budgets |
+| `□φ` | `always(name, predicate)` | `WorldInvariant(_, when: .always)` |
+| terminal `φ` | `quiescent(name, predicate)` | `WorldInvariant(_, when: .quiescent)` |
+| `ψ` | `transition(name, predicate)` | `TransitionInvariant` |
+| `Reach(c₀)` | `explore(model, config)` | `Explorer.explore(from:)` |
 | witness path | `result.steps`, printable, JSON, replayable | `WorldTrace`, printable, JSON, replayable |
-| executing $\delta$ for real | `model(...)` middleware plus your `hardware` | `Runtime` plus your `EffectHandler` |
+| executing `δ` for real | `model(...)` middleware plus your `hardware` | `Runtime` plus your `EffectHandler` |
 
 ## Swift
 
