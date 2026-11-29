@@ -1,0 +1,21 @@
+# release-plz publishes correcto-core to crates.io and tags the commit it was
+# published from. The other workspace members are bindings and examples; they
+# are built from this repository and are not released as crates.
+[workspace]
+allow_dirty = false
+publish_allow_dirty = false
+publish_timeout = "10m"
+pr_branch_prefix = "release-plz-"
+pr_labels = ["release"]
+release = false
+
+[[package]]
+name = "correcto-core"
+release = true
+publish = true
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+git_tag_enable = true
+git_tag_name = "correcto-core-v{{ version }}"
+git_release_enable = true
+git_release_name = "correcto-core v{{ version }}"
