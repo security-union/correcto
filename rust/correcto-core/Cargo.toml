@@ -3,6 +3,12 @@ name = "correcto-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+documentation = "https://docs.rs/correcto-core"
+keywords = ["state-machine", "model-checking", "verification", "testing"]
+categories = ["development-tools::testing", "algorithms"]
 description = "Model-first correctness: a pure state machine contract, a runtime, and an exhaustive checker."
 
 [dependencies]
